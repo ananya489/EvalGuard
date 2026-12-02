@@ -68,3 +68,4 @@ def test_cors_preflight():
         assert response.headers[
             "access-control-allow-origin"
         ] == "http://localhost:5173"
+        
