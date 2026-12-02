@@ -1,0 +1,50 @@
+import logging
+from app.api.v1.endpoints.projects import router as projects_router
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+
+
+logger = logging.getLogger(__name__)
+
+api_router = APIRouter()
+api_router.include_router(projects_router)
+
+@api_router.get("/health", tags=["Health"])
+def health_check():
+
+    return {
+        "status": "healthy",
+        "service": "EvalGuard API"
+    }
+
+
+@api_router.get("/ready", tags=["Health"])
+def readiness_check(
+    db: Session = Depends(get_db)
+):
+
+    try:
+
+        db.execute(text("SELECT 1"))
+
+        return {
+            "status": "ready",
+            "service": "EvalGuard API",
+            "database": "connected"
+        }
+
+    except SQLAlchemyError:
+
+        logger.exception("Database readiness check failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "status": "not_ready",
+                "database": "unavailable"
+            }
+        )
