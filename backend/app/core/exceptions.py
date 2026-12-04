@@ -45,6 +45,28 @@ class ConflictError(AppException):
         )
 
 
+class DatasetParsingError(AppException):
+
+    def __init__(self, message: str):
+
+        super().__init__(
+            message=message,
+            status_code=400,
+            code="DATASET_PARSING_ERROR",
+        )
+
+
+class DatasetValidationError(AppException):
+
+    def __init__(self, message: str):
+
+        super().__init__(
+            message=message,
+            status_code=422,
+            code="DATASET_VALIDATION_ERROR",
+        )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppException)

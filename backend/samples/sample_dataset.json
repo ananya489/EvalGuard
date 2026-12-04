@@ -1,0 +1,27 @@
+[
+    {
+        "input": "What is TCP?",
+        "expected_output": "Transmission Control Protocol",
+        "category": "Networking"
+    },
+    {
+        "input": "What is SQL?",
+        "expected_output": "Structured Query Language",
+        "category": "DBMS"
+    },
+    {
+        "input": "What is a stack?",
+        "expected_output": "A LIFO data structure",
+        "category": "DSA"
+    },
+    {
+        "input": "What is an API?",
+        "expected_output": "Application Programming Interface",
+        "category": "Backend"
+    },
+    {
+        "input": "What is HTTP?",
+        "expected_output": "Hypertext Transfer Protocol",
+        "category": "Networking"
+    }
+]
