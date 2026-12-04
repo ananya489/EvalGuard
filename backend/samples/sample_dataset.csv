@@ -1,0 +1,6 @@
+input,expected_output,category
+What is TCP?,Transmission Control Protocol,Networking
+What is SQL?,Structured Query Language,DBMS
+What is a stack?,A LIFO data structure,DSA
+What is an API?,Application Programming Interface,Backend
+What is HTTP?,Hypertext Transfer Protocol,Networking

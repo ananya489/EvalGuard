@@ -2,9 +2,9 @@
 from uuid import UUID
 
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
-from app.core.exceptions import ResourceNotFoundError
+from app.core.exceptions import ConflictError, ResourceNotFoundError
 from app.core.logging import get_logger
 from app.models.project import Project
 from app.repositories import ProjectRepository
@@ -102,21 +102,19 @@ class ProjectService:
 
         return updated_project
 
-    def delete_project(self, project_id: UUID) -> None:
-
+    def delete_project(self, project_id):
         try:
             project = self.get_project(project_id)
-
             self.repository.delete(project)
-
             self.db.commit()
-
-        except SQLAlchemyError:
+        except IntegrityError as exc:
             self.db.rollback()
-            logger.exception(
-                "Failed to delete project: %s",
-                project_id
-            )
+            if getattr(exc.orig, "sqlstate", None) == "23503":
+                raise ConflictError(
+                    "Cannot delete a project containing datasets "
+                    "or other dependent resources"
+                ) from exc
             raise
-
-        logger.info("Project deleted: %s", project_id)
+        except Exception:
+            self.db.rollback()
+            raise

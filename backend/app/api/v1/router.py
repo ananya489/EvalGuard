@@ -6,12 +6,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-
+from app.api.v1.endpoints.datasets import (
+    router as datasets_router,
+)
 
 logger = logging.getLogger(__name__)
 
 api_router = APIRouter()
 api_router.include_router(projects_router)
+api_router.include_router(datasets_router)
 
 @api_router.get("/health", tags=["Health"])
 def health_check():
