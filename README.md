@@ -27,4 +27,3 @@ The backend includes 129 passing automated tests covering:
 - Duplicate content detection
 - Referential integrity
 
-The dataset management service provides a version-controlled foundation for reproducible LLM experiments and regression testing.
