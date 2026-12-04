@@ -155,7 +155,7 @@ The repository uses Pytest for backend tests and Vitest for frontend tests. Afte
 - [x] Module 0 — Frontend prototype
 - [x] Module 1 — Backend and database foundation
 - [x] Module 2 — Project management APIs
-- [ ] Module 3 — Dataset ingestion and versioning
+- [x]Module 3 — Dataset ingestion and versioning
 - [ ] Model provider adapters and prompt configuration
 - [ ] Experiment management and background job execution
 - [ ] Evaluation and automated scoring engine
