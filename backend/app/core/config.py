@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
-
+from pydantic import SecretStr
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -25,7 +25,10 @@ class Settings(BaseSettings):
     POSTGRES_HOST: str = "127.0.0.1"
     POSTGRES_PORT: int = 5433
     LOG_LEVEL: str = "INFO"
-
+    # LLM Provider Configuration
+    GEMINI_API_KEY: SecretStr | None = None
+    GROQ_API_KEY: SecretStr | None = None
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173"
