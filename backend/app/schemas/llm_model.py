@@ -169,3 +169,39 @@ class LLMModelListResponse(BaseModel):
     limit: int = Field(ge=1, le=100)
 
     offset: int = Field(ge=0)
+
+class LLMModelTestRequest(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        allow_inf_nan=False,
+    )
+
+    prompt: str = Field(
+        min_length=1,
+        max_length=20000,
+    )
+
+    system_prompt: str | None = Field(
+        default=None,
+        max_length=10000,
+    )
+
+    temperature: float | None = Field(
+        default=None,
+        ge=0,
+        le=2,
+    )
+
+    max_tokens: int | None = Field(
+        default=None,
+        ge=1,
+        le=8192,
+    )
+
+    timeout_seconds: int | None = Field(
+        default=None,
+        ge=1,
+        le=120,
+    )

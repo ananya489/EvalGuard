@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     # LLM Provider Configuration
     GEMINI_API_KEY: SecretStr | None = None
     GROQ_API_KEY: SecretStr | None = None
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173"
