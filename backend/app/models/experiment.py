@@ -1,0 +1,128 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    String,
+    Text,
+    Integer,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    CheckConstraint,
+    Index,
+    func,
+    text,
+)
+
+from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+from app.constants.experiment import ExperimentStatus
+
+
+class Experiment(Base):
+
+    __tablename__ = "experiments"
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft', 'queued', 'running', "
+            "'completed', 'failed', 'cancelled')",
+            name="ck_experiment_status",
+        ),
+        CheckConstraint(
+            "test_case_count > 0",
+            name="ck_experiment_test_case_count",
+        ),
+        CheckConstraint(
+            "total_tasks > 0",
+            name="ck_experiment_total_tasks",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(metrics) = 'array'",
+            name="ck_experiment_metrics_type",
+        ),
+        Index(
+            "ix_experiments_project_status",
+            "project_id",
+            "status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("dataset_versions.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False,
+    )
+
+    description: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(20),
+        default=ExperimentStatus.DRAFT.value,
+        server_default=text("'draft'"),
+        nullable=False,
+    )
+
+    metrics: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+    )
+
+    system_prompt: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    test_case_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    total_tasks: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )

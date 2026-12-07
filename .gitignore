@@ -53,3 +53,8 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.bak
+.coverage
+htmlcov/
+.pytest_cache/
+__pycache__/
+.env
