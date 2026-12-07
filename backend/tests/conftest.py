@@ -81,3 +81,116 @@ def client(db_session):
 
     finally:
         fastapi_app.dependency_overrides.pop(get_db, None)
+
+from uuid import uuid4
+
+from app.models.project import Project
+from app.models.dataset import Dataset
+from app.models.dataset_version import DatasetVersion
+from app.models.test_case import TestCase as DatasetCase
+from app.models.llm_model import LLMModel
+
+from app.schemas.experiment import ExperimentCreate
+from app.services.experiment_service import ExperimentService
+
+
+@pytest.fixture
+def experiment_resources(db_session):
+
+    project = Project(
+        name="Experiment Test Project"
+    )
+
+    db_session.add(project)
+    db_session.flush()
+
+    dataset = Dataset(
+        project_id=project.id,
+        name="Experiment Test Dataset",
+    )
+
+    db_session.add(dataset)
+    db_session.flush()
+
+    version = DatasetVersion(
+        dataset_id=dataset.id,
+        version_number=1,
+        source_format="json",
+        checksum="a" * 64,
+        test_case_count=2,
+    )
+
+    db_session.add(version)
+    db_session.flush()
+
+    db_session.add_all([
+        DatasetCase(
+            dataset_version_id=version.id,
+            input="What is TCP?",
+            expected_output="Transmission Control Protocol",
+            position=1,
+        ),
+        DatasetCase(
+            dataset_version_id=version.id,
+            input="What is DNS?",
+            expected_output="Domain Name System",
+            position=2,
+        ),
+    ])
+
+    model = LLMModel(
+        name="Test Model",
+        provider="ollama",
+        model_identifier=f"test-{uuid4().hex}",
+        default_temperature=0.3,
+        default_max_tokens=1024,
+        timeout_seconds=60,
+        input_cost_per_million=0,
+        output_cost_per_million=0,
+        is_active=True,
+    )
+
+    db_session.add(model)
+    db_session.flush()
+    db_session.commit()
+
+    return {
+        "project": project,
+        "dataset": dataset,
+        "version": version,
+        "model": model,
+    }
+
+
+@pytest.fixture
+def created_experiment(
+    db_session,
+    experiment_resources,
+    experiment_payload,
+):
+
+    service = ExperimentService(db_session)
+
+    return service.create_experiment(
+        project_id=experiment_resources["project"].id,
+        data=ExperimentCreate(**experiment_payload),
+    )
+@pytest.fixture
+def experiment_payload(experiment_resources):
+
+    return {
+        "name": "Test Experiment",
+        "dataset_version_id": str(
+            experiment_resources["version"].id
+        ),
+        "models": [
+            {
+                "llm_model_id": str(
+                    experiment_resources["model"].id
+                )
+            }
+        ],
+        "metrics": ["exact_match", "token_f1"],
+    }
+
+
