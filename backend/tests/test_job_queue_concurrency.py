@@ -7,146 +7,22 @@ database transactions rather than within a shared savepoint.
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from uuid import uuid4
 
 import pytest
 
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select, update
 
 from app.constants.job import JobStatus
 from app.core.exceptions import ConflictError, JobLeaseLostError
-from app.models.dataset import Dataset
-from app.models.dataset_version import DatasetVersion
 from app.models.evaluation_job import EvaluationJob
 from app.models.experiment import Experiment
-from app.models.llm_model import LLMModel
-from app.models.project import Project
-from app.models.test_case import TestCase as DatasetCase
-from app.schemas.experiment import ExperimentCreate
 from app.services.experiment_service import ExperimentService
 from app.services.job_queue_service import JobQueueService
 
-from tests.conftest import ZeroRandom
+from tests.conftest import CASE_COUNT, ZeroRandom, committed_session as _session
 
 
-CASE_COUNT = 20
 TIMEOUT = 30
-
-
-def _session(engine):
-
-    return Session(engine, expire_on_commit=False)
-
-
-@pytest.fixture
-def committed_experiment(test_engine):
-    """Commit a draft experiment with CASE_COUNT cases and one model."""
-
-    with _session(test_engine) as db:
-
-        project = Project(name=f"Queue Concurrency {uuid4().hex[:8]}")
-        db.add(project)
-        db.flush()
-
-        dataset = Dataset(project_id=project.id, name="Queue Dataset")
-        db.add(dataset)
-        db.flush()
-
-        version = DatasetVersion(
-            dataset_id=dataset.id,
-            version_number=1,
-            source_format="json",
-            checksum="c" * 64,
-            test_case_count=CASE_COUNT,
-        )
-        db.add(version)
-        db.flush()
-
-        db.add_all([
-            DatasetCase(
-                dataset_version_id=version.id,
-                input=f"Question {position}",
-                expected_output=f"Answer {position}",
-                position=position,
-            )
-            for position in range(1, CASE_COUNT + 1)
-        ])
-
-        model = LLMModel(
-            name="Concurrency Model",
-            provider="ollama",
-            model_identifier=f"test-{uuid4().hex}",
-            is_active=True,
-        )
-        db.add(model)
-        db.commit()
-
-        project_id = project.id
-        model_id = model.id
-
-        experiment = ExperimentService(db).create_experiment(
-            project_id=project_id,
-            data=ExperimentCreate(
-                name="Concurrency Experiment",
-                dataset_version_id=version.id,
-                models=[{"llm_model_id": model_id}],
-                metrics=["exact_match"],
-            ),
-        )
-
-    try:
-        yield experiment.id
-
-    finally:
-
-        with _session(test_engine) as db:
-
-            experiment_ids = select(Experiment.id).where(
-                Experiment.project_id == project_id
-            )
-            dataset_ids = select(Dataset.id).where(
-                Dataset.project_id == project_id
-            )
-            version_ids = select(DatasetVersion.id).where(
-                DatasetVersion.dataset_id.in_(dataset_ids)
-            )
-
-            db.execute(
-                delete(EvaluationJob).where(
-                    EvaluationJob.experiment_id.in_(experiment_ids)
-                )
-            )
-            db.execute(
-                delete(Experiment).where(
-                    Experiment.project_id == project_id
-                )
-            )
-            db.execute(
-                delete(DatasetCase).where(
-                    DatasetCase.dataset_version_id.in_(version_ids)
-                )
-            )
-            db.execute(
-                delete(DatasetVersion).where(
-                    DatasetVersion.dataset_id.in_(dataset_ids)
-                )
-            )
-            db.execute(
-                delete(Dataset).where(Dataset.project_id == project_id)
-            )
-            db.execute(delete(Project).where(Project.id == project_id))
-            db.execute(delete(LLMModel).where(LLMModel.id == model_id))
-            db.commit()
-
-
-@pytest.fixture
-def submitted_experiment(test_engine, committed_experiment):
-
-    with _session(test_engine) as db:
-        ExperimentService(db).submit_experiment(committed_experiment)
-
-    return committed_experiment
 
 
 def _run_concurrently(count, task):
