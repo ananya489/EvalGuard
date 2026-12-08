@@ -1,5 +1,6 @@
 
 from functools import lru_cache
+from typing import Literal
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -45,6 +46,12 @@ class Settings(BaseSettings):
     WORKER_POLL_INTERVAL_SECONDS: float = Field(default=1.0, gt=0, le=60)
     WORKER_SHUTDOWN_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=3600)
     WORKER_ID: str | None = Field(default=None, max_length=100)
+
+    # Scoring configuration
+    EMBEDDING_PROVIDER: Literal["ollama", "gemini"] = "ollama"
+    EMBEDDING_MODEL: str = "nomic-embed-text"
+    EMBEDDING_TIMEOUT_SECONDS: int = Field(default=30, ge=1, le=600)
+    JUDGE_MAX_TOKENS: int = Field(default=512, ge=16, le=8192)
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
