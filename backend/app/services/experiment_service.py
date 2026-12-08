@@ -1,5 +1,7 @@
 import uuid
 
+from pydantic import ValidationError
+
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
@@ -17,6 +19,8 @@ from app.constants.experiment import (
 from app.constants.job import JobStatus
 
 from app.core.config import settings
+
+from app.services.activity import record_event
 
 from app.models.experiment import Experiment
 from app.models.experiment_model import ExperimentModel
@@ -66,6 +70,7 @@ class ExperimentService:
         self,
         project_id: uuid.UUID,
         data: ExperimentCreate,
+        parent_experiment_id: uuid.UUID | None = None,
     ) -> ExperimentDetailResponse:
 
         try:
@@ -194,6 +199,7 @@ class ExperimentService:
                 judge_timeout_seconds=(
                     min(judge.timeout_seconds, 600) if judge else None
                 ),
+                parent_experiment_id=parent_experiment_id,
             )
 
             experiment = self.repository.create(experiment)
@@ -202,6 +208,26 @@ class ExperimentService:
                 snapshot.experiment_id = experiment.id
 
             self.model_repository.bulk_create(snapshots)
+
+            record_event(
+                self.db, event_type="experiment",
+                action="rerun_created" if parent_experiment_id else "created",
+                resource_type="experiment", resource_id=experiment.id,
+                project_id=project_id, experiment_id=experiment.id,
+                message=(
+                    f'Experiment "{experiment.name}" created'
+                    + (" as a rerun" if parent_experiment_id else "")
+                ),
+                details={
+                    "models": len(snapshots),
+                    "total_tasks": experiment.total_tasks,
+                    "metrics": experiment.metrics,
+                    **(
+                        {"parent_experiment_id": str(parent_experiment_id)}
+                        if parent_experiment_id else {}
+                    ),
+                },
+            )
 
             response = self._build_detail_response(experiment)
 
@@ -293,6 +319,12 @@ class ExperimentService:
                 data=data,
             )
 
+            self._event(
+                experiment, "updated",
+                f'Experiment "{experiment.name}" updated',
+                details={"fields": sorted(data.model_dump(exclude_unset=True))},
+            )
+
             response = self._build_detail_response(experiment)
 
             self.db.commit()
@@ -318,6 +350,11 @@ class ExperimentService:
                 raise ConflictError(
                     "Only draft experiments can be deleted"
                 )
+
+            self._event(
+                experiment, "deleted",
+                f'Draft experiment "{experiment.name}" deleted',
+            )
 
             self.repository.delete(experiment)
 
@@ -377,6 +414,13 @@ class ExperimentService:
                 timezone.utc
             )
 
+            self._event(
+                experiment, "cancelled",
+                f'Experiment "{experiment.name}" cancelled',
+                severity="warning",
+                details={"previous_status": current_status.value},
+            )
+
             self.db.flush()
             self.db.refresh(experiment)
 
@@ -428,6 +472,13 @@ class ExperimentService:
                 )
 
             experiment.status = ExperimentStatus.QUEUED.value
+
+            self._event(
+                experiment, "submitted",
+                f'Experiment "{experiment.name}" submitted '
+                f"({created} jobs queued)",
+                details={"jobs": created},
+            )
 
             self.db.flush()
             self.db.refresh(experiment)
@@ -509,6 +560,75 @@ class ExperimentService:
             total=total,
             limit=limit,
             offset=offset,
+        )
+
+    def rerun_experiment(
+        self,
+        experiment_id: uuid.UUID,
+    ) -> ExperimentDetailResponse:
+        """Create a new draft that repeats an experiment's configuration.
+
+        Copies the dataset version, metrics, system prompt, judge and each
+        model snapshot's temperature, max tokens and timeout. Registry
+        models must still exist and be active, exactly as at creation.
+        """
+
+        source = self.get_experiment(experiment_id)
+
+        snapshots = self.model_repository.list_by_experiment(source.id)
+
+        suffix = " (rerun)"
+        base = source.name[: 150 - len(suffix)]
+
+        try:
+            data = self._rerun_payload(source, snapshots, base + suffix)
+        except ValidationError as exc:
+            raise ConflictError(
+                "Experiment configuration can no longer be rerun: "
+                + exc.errors()[0]["msg"]
+            ) from exc
+
+        return self.create_experiment(
+            project_id=source.project_id,
+            data=data,
+            parent_experiment_id=source.id,
+        )
+
+    @staticmethod
+    def _rerun_payload(source, snapshots, name: str) -> ExperimentCreate:
+
+        return ExperimentCreate(
+            name=name,
+            description=source.description,
+            dataset_version_id=source.dataset_version_id,
+            models=[
+                {
+                    "llm_model_id": snapshot.llm_model_id,
+                    "temperature": snapshot.temperature,
+                    "max_tokens": snapshot.max_tokens,
+                    "timeout_seconds": snapshot.timeout_seconds,
+                }
+                for snapshot in snapshots
+            ],
+            metrics=source.metrics,
+            system_prompt=source.system_prompt,
+            judge_model_id=source.judge_llm_model_id,
+        )
+
+    def _event(
+        self,
+        experiment: Experiment,
+        action: str,
+        message: str,
+        severity: str = "info",
+        details: dict | None = None,
+    ) -> None:
+
+        record_event(
+            self.db, event_type="experiment", action=action,
+            severity=severity, resource_type="experiment",
+            resource_id=experiment.id, project_id=experiment.project_id,
+            experiment_id=experiment.id, message=message, details=details,
         )
 
     def _get_locked_experiment(

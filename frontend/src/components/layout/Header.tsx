@@ -67,7 +67,7 @@ export function Header({ onMenu }: { onMenu: () => void }) {
       </div>
       <CommandPalette open={search} onOpenChange={setSearch} />
       <Modal open={help} onOpenChange={setHelp} title="Help & documentation" description="EvalGuard frontend (mock mode)" footer={<Button onClick={() => setHelp(false)}>Close</Button>}>
-        <div className="space-y-3 text-sm text-muted">{REAL_MODE ? <p>This build is connected to the EvalGuard API. Experiments run on background workers against real models; regressions, quality gates and the activity feed still show <b className="text-fg">preview data</b>.</p> : <p>This build runs entirely in the browser with deterministic mock data. Evaluation runs are <b className="text-fg">simulated</b>; no real LLM requests are made.</p>}
+        <div className="space-y-3 text-sm text-muted">{REAL_MODE ? <p>This build is connected to the EvalGuard API. Experiments run on background workers against real models; regressions and quality gates still show <b className="text-fg">preview data</b>.</p> : <p>This build runs entirely in the browser with deterministic mock data. Evaluation runs are <b className="text-fg">simulated</b>; no real LLM requests are made.</p>}
           <p>Create projects, upload datasets (CSV/JSON), register models, configure experiments and watch a simulated run. Documentation links will point at the backend docs once available.</p></div>
       </Modal>
     </header>

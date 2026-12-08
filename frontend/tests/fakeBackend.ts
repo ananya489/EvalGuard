@@ -33,6 +33,12 @@ const aggregate = {
   latency: { mean_ms: 120, p50_ms: 120, p95_ms: 120 }, tokens: { input_total: 10, output_total: 20, input_mean: 10, output_mean: 20 }, cost: { total_usd: '0.0001', mean_usd: '0.0001', known_cost_results: 1 },
 }
 
+const activity = [
+  { id: 'a2', occurred_at: '2026-12-08T10:00:31Z', event_type: 'experiment', action: 'completed', severity: 'info', resource_type: 'experiment', resource_id: ids.experiment, project_id: ids.project, experiment_id: ids.experiment, message: 'Experiment "Networking Benchmark" completed: 1 succeeded, 0 failed', details: { jobs: { succeeded: 1 } } },
+  { id: 'a1', occurred_at: '2026-12-08T10:00:01Z', event_type: 'worker', action: 'lease_expired_requeued', severity: 'warning', resource_type: 'job', resource_id: ids.job, project_id: ids.project, experiment_id: ids.experiment, message: 'Worker lease expired; job requeued', details: null },
+  { id: 'a0', occurred_at: '2026-12-08T09:59:00Z', event_type: 'project', action: 'created', severity: 'info', resource_type: 'project', resource_id: ids.project, project_id: ids.project, experiment_id: null, message: 'Project "Networking Evaluation" created', details: null },
+]
+
 export interface Call { method: string; path: string; body?: unknown }
 
 export function installFakeBackend() {
@@ -79,6 +85,13 @@ export function installFakeBackend() {
       const x = db.experiments.find((e) => e.id === m![1]); if (!x) return notFound()
       if (method === 'DELETE') return new Response(null, { status: 204 })
       return ok(x)
+    }
+    if (method === 'GET' && p === '/activity') return ok(page(activity, url))
+    if ((m = p.match(/^\/experiments\/([^/]+)\/activity$/))) return ok(page(activity.filter((a) => a.experiment_id === m![1]), url))
+    if ((m = p.match(/^\/experiments\/([^/]+)\/rerun$/))) {
+      const src = db.experiments.find((e) => e.id === m![1])!
+      const x = { ...src, id: `e${nextId++}`, name: `${src.name} (rerun)`, status: 'draft', started_at: null, completed_at: null, parent_experiment_id: src.id }
+      db.experiments.push(x as never); return ok(x, 201)
     }
     if ((m = p.match(/^\/experiments\/([^/]+)\/submit$/))) { const x = db.experiments.find((e) => e.id === m![1])!; x.status = 'queued'; return ok(x) }
     if ((m = p.match(/^\/experiments\/([^/]+)\/cancel$/))) { const x = db.experiments.find((e) => e.id === m![1])!; x.status = 'cancelled'; return ok(x) }

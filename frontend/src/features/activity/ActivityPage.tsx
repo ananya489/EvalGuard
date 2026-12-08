@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/common/PageHeader'
-import { PreviewBanner } from '@/components/common/ModeNotice'
 import { EmptyState, QueryState } from '@/components/common/states'
 import { StatusBadge } from '@/components/common/badges'
 import { JsonViewer } from '@/components/common/viewers'
@@ -12,7 +11,7 @@ import { Input, Select } from '@/components/ui/form'
 import { useActivity } from '@/hooks/queries'
 import { fmtDateTime, titleCase } from '@/utils/format'
 
-const TYPES = ['dataset', 'model', 'experiment', 'worker', 'evaluation', 'request', 'regression']
+const TYPES = ['project', 'dataset', 'model', 'experiment', 'job', 'worker', 'evaluation', 'request', 'regression']
 export default function ActivityPage() {
   const act = useActivity()
   const [q, setQ] = useState(''), [type, setType] = useState('all'), [sev, setSev] = useState('all'), [open, setOpen] = useState<string>(), [n, setN] = useState(25)
@@ -20,7 +19,6 @@ export default function ActivityPage() {
   return (
     <>
       <PageHeader title="Activity & Logs" description="Dataset, model, experiment, worker and regression events." />
-      <PreviewBanner feature="The activity feed" module="Module 11" />
       <QueryState isLoading={act.isLoading} error={act.error} refetch={() => void act.refetch()}>
         <div className="mb-3 flex flex-wrap gap-2"><div className="relative w-full max-w-xs"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" aria-hidden /><Input aria-label="Search events" className="pl-8" placeholder="Search events..." value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <Select aria-label="Event type" className="w-40" value={type} onChange={(e) => setType(e.target.value)}><option value="all">All types</option>{TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select>

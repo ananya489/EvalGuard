@@ -105,9 +105,10 @@ describe('httpApi against a fake backend', () => {
     const [r] = await httpApi.experiments.results(ids.experiment)
     expect(r).toMatchObject({ modelId: ids.model, generatedAnswer: 'TCP is the Transmission Control Protocol', judgeExplanation: 'Mostly correct', passed: true, tokens: 30, latencyMs: 120 })
     expect(r.scores.map((s) => s.metric)).toEqual(['f1', 'correctness'])
-    const [log] = await httpApi.experiments.logs(ids.experiment)
-    expect(log).toMatchObject({ level: 'WARN' })
-    expect(log.message).toContain('Local Qwen')
+    const logs = await httpApi.experiments.logs(ids.experiment)
+    expect(logs.map((l) => l.level)).toEqual(['WARN', 'WARN', 'INFO'])
+    expect(logs[1].message).toContain('Local Qwen')
+    expect(logs[2].message).toContain('completed')
     expect(await httpApi.experiments.cases(ids.experiment)).toHaveLength(1)
   })
   it('turns unreachable backends into a readable error', async () => {
@@ -117,6 +118,18 @@ describe('httpApi against a fake backend', () => {
   it('keeps preview features on mock data and rejects unsupported actions', async () => {
     expect(httpApi.qualityGates).toBe(mockApi.qualityGates)
     await expect(httpApi.projects.setBaseline(ids.project, ids.experiment)).rejects.toMatchObject({ status: 501 })
-    await expect(httpApi.experiments.retry(ids.experiment)).rejects.toMatchObject({ status: 501 })
+  })
+  it('retry reruns the experiment and submits the new one', async () => {
+    const e = await httpApi.experiments.retry(ids.experiment)
+    expect(e.id).not.toBe(ids.experiment)
+    expect(e.name).toBe('Networking Benchmark (rerun)')
+    const paths = backend.calls.filter((c) => c.method === 'POST').map((c) => c.path)
+    expect(paths).toEqual([`/experiments/${ids.experiment}/rerun`, `/experiments/${e.id}/submit`])
+  })
+  it('maps the activity feed from the backend', async () => {
+    const events = await httpApi.activity.list()
+    expect(events[0]).toMatchObject({ id: 'a2', type: 'experiment', severity: 'info', resource: `experiment:${ids.experiment.slice(0, 8)}` })
+    expect(events[1]).toMatchObject({ type: 'worker', severity: 'warning', description: 'Worker lease expired; job requeued' })
+    expect(events[0].details).toMatchObject({ action: 'completed', jobs: { succeeded: 1 } })
   })
 })

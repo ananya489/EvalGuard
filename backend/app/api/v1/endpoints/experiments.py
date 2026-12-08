@@ -192,3 +192,16 @@ def list_experiment_jobs(
         offset=offset,
         status=status,
     )
+
+
+@router.post(
+    "/experiments/{experiment_id}/rerun",
+    response_model=ExperimentDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def rerun_experiment(
+    experiment_id: uuid.UUID,
+    service: ExperimentServiceDep,
+):
+
+    return service.rerun_experiment(experiment_id)

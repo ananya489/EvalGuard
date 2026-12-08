@@ -3,6 +3,7 @@ import uuid
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.services.activity import record_event
 from app.core.exceptions import (
     ResourceNotFoundError,
     ConflictError,
@@ -64,6 +65,12 @@ class LLMModelService:
         try:
 
             model = self.repository.create(data)
+
+            record_event(
+                self.db, event_type="model", action="created",
+                resource_type="model", resource_id=model.id,
+                message=f'Model "{model.name}" registered ({model.provider})',
+            )
 
             self.db.commit()
 
@@ -151,6 +158,7 @@ class LLMModelService:
         self,
         model_id: uuid.UUID,
         data: LLMModelUpdate,
+        action: str = "updated",
     ) -> LLMModel:
 
         model = self.get_model(model_id)
@@ -160,6 +168,13 @@ class LLMModelService:
             updated_model = self.repository.update(
                 model=model,
                 data=data,
+            )
+
+            record_event(
+                self.db, event_type="model", action=action,
+                resource_type="model", resource_id=model_id,
+                message=f'Model "{updated_model.name}" {action}',
+                details={"fields": sorted(data.model_dump(exclude_unset=True))},
             )
 
             self.db.commit()
@@ -182,6 +197,7 @@ class LLMModelService:
             data=LLMModelUpdate(
                 is_active=False
             ),
+            action="deactivated",
         )
 
     def activate_model(
@@ -194,6 +210,7 @@ class LLMModelService:
             data=LLMModelUpdate(
                 is_active=True
             ),
+            action="activated",
         )
 
     def generate(

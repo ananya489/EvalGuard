@@ -41,6 +41,12 @@ describe('route smoke tests (real backend mode)', () => {
     await waitFor(() => expect(screen.getByText('Preview data')).toBeInTheDocument())
   })
 
+  it('shows the real activity feed without a preview label', async () => {
+    renderAt('/activity')
+    await waitFor(() => expect(screen.getByText('Worker lease expired; job requeued')).toBeInTheDocument())
+    expect(screen.queryByText('Preview data')).not.toBeInTheDocument()
+  })
+
   it('shows real experiment data, not the simulation badge', async () => {
     renderAt('/experiments/e1')
     await waitFor(() => expect(screen.getAllByText(/Networking Benchmark/).length).toBeGreaterThan(0))
