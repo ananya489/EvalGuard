@@ -26,3 +26,12 @@ describe('route smoke tests', () => {
     }, 30000) // lazy routes compile on first render
   }
 })
+
+describe('mock mode guidance', () => {
+  it('labels mock data and explains how to connect the backend', async () => {
+    render(<Providers><RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/settings'] })} /></Providers>)
+    await waitFor(() => expect(screen.getByText('Connect to the backend')).toBeInTheDocument())
+    expect(screen.getByText('Mock data')).toBeInTheDocument()
+    expect(screen.getByText('npm run dev:real')).toBeInTheDocument()
+  })
+})

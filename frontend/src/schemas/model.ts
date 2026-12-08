@@ -6,13 +6,20 @@ export const modelSchema = z.object({
   modelId: z.string().trim().min(1, 'Model identifier is required').max(120),
   baseUrl: z.string().trim().url('Enter a valid URL (include http:// or https://)'),
   execution: z.enum(['cloud', 'local']),
-  credentialRef: z.string().trim().max(120).refine((v) => !looksLikeKey(v), 'This looks like a raw API key. Enter a reference such as secret://my-key instead.'),
+  credentialRef: z.string().trim().max(120).refine((v) => !looksLikeKey(v), 'This looks like a real API key. Provider keys belong in backend/.env (GEMINI_API_KEY, GROQ_API_KEY), never in the browser. Enter a reference such as secret://my-key.'),
   temperature: z.number({ error: 'Enter a number' }).min(0, 'Min 0').max(2, 'Max 2'),
   maxOutputTokens: z.number({ error: 'Enter a number' }).int('Whole number').min(1).max(32768),
   timeoutSec: z.number({ error: 'Enter a number' }).int('Whole number').min(1).max(600),
   systemPrompt: z.string().max(4000).optional(),
 })
 export type ModelForm = z.infer<typeof modelSchema>
+
+/** Real mode: the backend owns endpoints and credentials, so the form does not ask for them. */
+export const realModelSchema = modelSchema.extend({
+  provider: z.enum(['gemini', 'groq', 'ollama']),
+  baseUrl: z.string(),
+  credentialRef: z.string(),
+})
 export const PROVIDER_DEFAULTS: Record<ModelForm['provider'], { baseUrl: string; execution: 'cloud' | 'local'; modelId: string }> = {
   gemini: { baseUrl: 'https://generativelanguage.googleapis.com', execution: 'cloud', modelId: 'gemini-2.0-flash' },
   groq: { baseUrl: 'https://api.groq.com/openai/v1', execution: 'cloud', modelId: 'llama-3.3-70b-versatile' },

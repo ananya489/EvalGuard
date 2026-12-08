@@ -11,6 +11,8 @@ env/
 .env.*
 !.env.example
 !.env.prod.example
+# Non-secret Vite mode file for `npm run dev:real`
+!frontend/.env.real
 *.pem
 *.key
 
