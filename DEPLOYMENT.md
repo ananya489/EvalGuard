@@ -111,6 +111,32 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 The `migrate` service applies new migrations before the new API and worker
 containers start. Take a backup first.
 
+## Rate limiting and request ids
+
+nginx limits each client IP to 20 API requests per second (bursts up to 40)
+and answers excess requests with HTTP 429 and a JSON error. Adjust
+`limit_req_zone` / `limit_req` in `frontend/nginx.conf` and rebuild the web
+image to change it. Behind another reverse proxy, configure nginx `real_ip`
+so limits apply per real client.
+
+Every API response carries an `X-Request-ID` header (a caller-supplied id is
+reused if well-formed) and every error body includes `request_id`. Search the
+API logs for that id to follow one request:
+
+```powershell
+docker compose -f compose.prod.yaml --env-file .env.prod logs api | Select-String "<request-id>"
+```
+
+`LOG_FORMAT=json` (the default in `.env.prod.example`) prints one JSON object
+per line with `ts`, `level`, `logger`, `message` and `request_id`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request: backend tests
+against PostgreSQL 17 (including a migration test on a fresh database and
+`alembic check`), frontend lint, type-check, tests and build, Docker image
+builds, and an informational dependency audit (pip-audit, npm audit).
+
 ## Logs and troubleshooting
 
 ```powershell

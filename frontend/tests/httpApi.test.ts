@@ -51,6 +51,12 @@ describe('httpApi against a fake backend', () => {
     expect(backend.calls.filter((c) => c.path.startsWith('/projects?'))).toHaveLength(2)
     expect(projects[0]).toMatchObject({ name: 'Networking Evaluation', description: '', status: 'active' })
   })
+  it('lists datasets and experiments with one request each (plus summaries)', async () => {
+    await httpApi.datasets.list()
+    await httpApi.experiments.list()
+    const paths = backend.calls.map((c) => c.path.split('?')[0])
+    expect(paths).toEqual(['/datasets', '/experiments', `/experiments/${ids.experiment}/summary`])
+  })
   it('derives dataset format and current version from versions', async () => {
     const [d] = await httpApi.datasets.list()
     expect(d).toMatchObject({ id: ids.dataset, format: 'csv', currentVersion: 1 })

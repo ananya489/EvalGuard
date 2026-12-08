@@ -27,6 +27,12 @@ export interface SummaryDto { experiment_id: string; is_final: boolean; primary_
 
 export interface ActivityDto { id: string; occurred_at: string; event_type: 'project' | 'dataset' | 'model' | 'experiment' | 'job' | 'worker' | 'auth'; action: string; severity: 'info' | 'warning' | 'error'; resource_type: string; resource_id: string; project_id: string | null; experiment_id: string | null; message: string; details: Record<string, unknown> | null }
 
+// Module 15: cross-project list endpoints
+export interface DatasetSummaryDto extends DatasetDto { version_count: number; latest_version_id: string | null; latest_version_number: number | null; latest_source_format: 'csv' | 'json' | null; latest_test_case_count: number | null }
+export interface ExperimentOverviewDto extends ExperimentDto { dataset_id: string; dataset_version_number: number; models: SnapshotDto[]; progress: { total_jobs: number; finished: number; failed: number; progress_percent: number } }
+
+export const mapDatasetSummary = (d: DatasetSummaryDto): Dataset => ({ id: d.id, projectId: d.project_id, name: d.name, format: d.latest_source_format ?? 'json', currentVersion: d.latest_version_number ?? 0, validation: 'valid', createdAt: d.created_at, updatedAt: d.updated_at })
+
 export type BackendProvider = 'gemini' | 'groq' | 'ollama'
 export const BACKEND_PROVIDERS: readonly Provider[] = ['gemini', 'groq', 'ollama']
 

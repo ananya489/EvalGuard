@@ -92,6 +92,15 @@ export function installFakeBackend() {
       db.versions.push(x as never); return ok(x, 201)
     }
     if ((m = p.match(/^\/datasets\/([^/]+)\/versions\/([^/]+)\/test-cases$/))) return ok(page(db.cases.filter((c) => c.dataset_version_id === m![2]), url))
+    if (method === 'GET' && p === '/datasets') return ok(page(db.datasets.map((d) => {
+      const versions = db.versions.filter((v) => v.dataset_id === d.id).sort((a, b) => b.version_number - a.version_number)
+      return { ...d, version_count: versions.length, latest_version_id: versions[0]?.id ?? null, latest_version_number: versions[0]?.version_number ?? null, latest_source_format: versions[0]?.source_format ?? null, latest_test_case_count: versions[0]?.test_case_count ?? null }
+    }), url))
+    if (method === 'GET' && p === '/experiments') return ok(page(db.experiments.map((e) => {
+      const version = db.versions.find((v) => v.id === e.dataset_version_id)!
+      const done = e.status === 'completed'
+      return { ...e, dataset_id: version.dataset_id, dataset_version_number: version.version_number, progress: { total_jobs: 1, finished: done ? 1 : 0, failed: 0, progress_percent: done ? 100 : 0 } }
+    }), url))
     if (method === 'GET' && p === '/models') return ok(page(db.models, url))
     if (method === 'POST' && p === '/models') { const b = body as Record<string, unknown>; const x = { ...db.models[0], ...b, id: `m${nextId++}` }; db.models.push(x as never); return ok(x, 201) }
     if ((m = p.match(/^\/models\/([^/]+)\/deactivate$/))) { const x = db.models.find((y) => y.id === m![1])!; x.is_active = false; return ok(x) }
