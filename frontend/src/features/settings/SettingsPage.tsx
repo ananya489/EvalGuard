@@ -25,7 +25,13 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" description={REAL_MODE ? 'Preferences and the API key are stored in this browser. Model provider credentials are configured on the server (GEMINI_API_KEY, GROQ_API_KEY, OLLAMA_BASE_URL).' : 'Preferences are stored locally in this browser. Authentication and provider credentials are placeholders in mock mode.'} />
       <div className="grid gap-4 lg:grid-cols-2">
-        {REAL_MODE && <ApiKeyCard />}
+        {REAL_MODE ? <ApiKeyCard /> : (
+          <Card><CardHeader title="Connect to the backend" description="This dashboard is running on mock sample data, so it is not talking to your API." /><CardBody className="space-y-2 text-sm">
+            <p>Stop this dev server and start it in real mode from <code className="font-mono">frontend/</code>:</p>
+            <pre className="rounded-md border bg-bg p-2 font-mono text-xs">npm run dev:real</pre>
+            <p className="text-muted">Then come back here to enter your EvalGuard API key (create one with <code className="font-mono">python -m app.security create-key</code>). Provider keys such as GEMINI_API_KEY go in <code className="font-mono">backend/.env</code>, not in the browser.</p>
+          </CardBody></Card>
+        )}
         <Card><CardHeader title="User profile" /><CardBody className="space-y-3"><Field label="Name" htmlFor="s-name"><Input id="s-name" value={s.name} onChange={(e) => s.update({ name: e.target.value })} /></Field><Field label="Email" htmlFor="s-mail"><Input id="s-mail" type="email" value={s.email} onChange={(e) => s.update({ email: e.target.value })} /></Field></CardBody></Card>
         <Card><CardHeader title="Workspace" /><CardBody className="space-y-3"><Field label="Workspace name" htmlFor="s-ws"><Input id="s-ws" value={s.workspace} onChange={(e) => s.update({ workspace: e.target.value })} /></Field>
           <div className="flex items-center justify-between rounded-md border p-3 text-sm"><span>Reset mock data to defaults</span><Button variant="danger" size="sm" onClick={() => setReset(true)}>Reset</Button></div></CardBody></Card>

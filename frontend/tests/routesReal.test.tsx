@@ -53,6 +53,23 @@ describe('route smoke tests (real backend mode)', () => {
     expect(localStorage.getItem('evalguard.apiKey')).toBe('eg_valid')
   })
 
+  it('shows the Live API badge', async () => {
+    renderAt('/overview')
+    await waitFor(() => expect(screen.getByText('Live API')).toBeInTheDocument())
+    expect(screen.queryByText('Mock data')).not.toBeInTheDocument()
+  })
+
+  it('model form does not ask for provider keys or URLs', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    renderAt('/models')
+    fireEvent.click((await screen.findAllByRole('button', { name: /Add model/ }))[0])
+    await waitFor(() => expect(screen.getByText(/Provider API keys are not entered here/)).toBeInTheDocument())
+    expect(screen.queryByLabelText('Credential reference')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Base URL')).not.toBeInTheDocument()
+    const providers = [...(screen.getByLabelText('Provider') as HTMLSelectElement).options].map((o) => o.value)
+    expect(providers).toEqual(['gemini', 'groq', 'ollama'])
+  })
+
   it('shows the real activity feed without a preview label', async () => {
     renderAt('/activity')
     await waitFor(() => expect(screen.getByText('Worker lease expired; job requeued')).toBeInTheDocument())
