@@ -1,0 +1,16 @@
+# Keep secrets, local environments and development files out of the image.
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+scripts/
+samples/
+compose.yaml
+Dockerfile
+.dockerignore

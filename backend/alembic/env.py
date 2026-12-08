@@ -12,8 +12,10 @@ import app.models
 
 config = context.config
 
+# Keep the application's loggers working when migrations run in-process
+# (for example from the migration test).
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 
 target_metadata = Base.metadata
@@ -38,6 +40,19 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+
+    # Programmatic callers (the migration test) may pass their own connection.
+    connection = config.attributes.get("connection")
+
+    if connection is not None:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+        return
 
     connectable = create_engine(
     settings.DATABASE_URL,
