@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceL
 import { ChartCard, COLORS, axis, grid, tooltipStyle } from '@/components/charts/theme'
 import { StatusBadge } from '@/components/common/badges'
 import { PageHeader } from '@/components/common/PageHeader'
+import { PreviewBanner } from '@/components/common/ModeNotice'
 import { EmptyState, QueryState } from '@/components/common/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,7 @@ export default function RegressionsPage() {
   return (
     <>
       <PageHeader title="Regression Testing" description="Compare a candidate against a baseline on the same dataset. Changes are shown both in percentage points (absolute) and percent (relative)." />
+      <PreviewBanner feature="Baseline comparison" module="Module 12" />
       <QueryState isLoading={ex.isLoading} error={ex.error}>
         <Card className="mb-4"><CardBody className="grid gap-3 md:grid-cols-4">
           <div><label htmlFor="rb" className="mb-1 block text-xs font-medium">Baseline experiment</label><Select id="rb" value={b} onChange={(e) => setB(e.target.value)}>{exps.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>

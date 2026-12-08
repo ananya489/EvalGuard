@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PageHeader } from '@/components/common/PageHeader'
+import { PreviewBanner } from '@/components/common/ModeNotice'
 import { EmptyState, QueryState } from '@/components/common/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -71,6 +72,7 @@ export default function QualityGatesPage() {
   return (
     <>
       <PageHeader title="Quality Gates" description="Acceptance criteria evaluated against experiment results." actions={<Button variant="primary" onClick={() => setDlg({ open: true })}><Plus className="h-4 w-4" />New rule</Button>} />
+      <PreviewBanner feature="Quality gates" module="Module 12" />
       <QueryState isLoading={gates.isLoading} error={gates.error} refetch={() => void gates.refetch()}>
         {list.length === 0 ? <EmptyState title="No rules" description="Create a rule to define acceptance criteria." /> : (
           <div className="space-y-4">{projects.filter((p) => list.some((g) => g.projectId === p.id)).map((p) => (
