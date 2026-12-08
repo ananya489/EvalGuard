@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -33,6 +33,12 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://127.0.0.1:5173"
     ]
+
+    # Durable job queue configuration
+    JOB_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
+    JOB_LEASE_SECONDS: int = Field(default=60, ge=5, le=3600)
+    JOB_RETRY_BASE_SECONDS: float = Field(default=5.0, gt=0, le=3600)
+    JOB_RETRY_MAX_SECONDS: float = Field(default=300.0, gt=0, le=86400)
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

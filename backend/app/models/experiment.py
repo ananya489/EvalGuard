@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     CheckConstraint,
     Index,
+    UniqueConstraint,
     func,
     text,
 )
@@ -26,6 +27,12 @@ class Experiment(Base):
     __tablename__ = "experiments"
 
     __table_args__ = (
+        # Target of the evaluation_jobs composite foreign key.
+        UniqueConstraint(
+            "id",
+            "dataset_version_id",
+            name="uq_experiment_id_dataset_version",
+        ),
         CheckConstraint(
             "status IN ('draft', 'queued', 'running', "
             "'completed', 'failed', 'cancelled')",

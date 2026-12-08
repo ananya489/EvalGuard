@@ -194,3 +194,50 @@ def experiment_payload(experiment_resources):
     }
 
 
+
+
+# Module 6: durable job queue fixtures
+
+import random
+
+from app.services.job_queue_service import JobQueueService
+
+
+class ZeroRandom(random.Random):
+    """Deterministic RNG: retry jitter always yields the minimum delay."""
+
+    def uniform(self, a, b):
+        return a
+
+
+@pytest.fixture
+def queue_service(db_session):
+
+    return JobQueueService(db_session, rng=ZeroRandom())
+
+
+@pytest.fixture
+def second_model(db_session):
+
+    model = LLMModel(
+        name="Second Test Model",
+        provider="groq",
+        model_identifier=f"test-{uuid4().hex}",
+        default_temperature=0.1,
+        default_max_tokens=512,
+        timeout_seconds=30,
+        is_active=True,
+    )
+
+    db_session.add(model)
+    db_session.flush()
+
+    return model
+
+
+@pytest.fixture
+def queued_experiment(db_session, created_experiment):
+
+    return ExperimentService(db_session).submit_experiment(
+        created_experiment.id
+    )
