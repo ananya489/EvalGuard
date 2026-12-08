@@ -7,9 +7,9 @@ export const modelSchema = z.object({
   baseUrl: z.string().trim().url('Enter a valid URL (include http:// or https://)'),
   execution: z.enum(['cloud', 'local']),
   credentialRef: z.string().trim().max(120).refine((v) => !looksLikeKey(v), 'This looks like a raw API key. Enter a reference such as secret://my-key instead.'),
-  temperature: z.number({ invalid_type_error: 'Enter a number' }).min(0, 'Min 0').max(2, 'Max 2'),
-  maxOutputTokens: z.number({ invalid_type_error: 'Enter a number' }).int('Whole number').min(1).max(32768),
-  timeoutSec: z.number({ invalid_type_error: 'Enter a number' }).int('Whole number').min(1).max(600),
+  temperature: z.number({ error: 'Enter a number' }).min(0, 'Min 0').max(2, 'Max 2'),
+  maxOutputTokens: z.number({ error: 'Enter a number' }).int('Whole number').min(1).max(32768),
+  timeoutSec: z.number({ error: 'Enter a number' }).int('Whole number').min(1).max(600),
   systemPrompt: z.string().max(4000).optional(),
 })
 export type ModelForm = z.infer<typeof modelSchema>
