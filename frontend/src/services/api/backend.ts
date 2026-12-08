@@ -2,7 +2,8 @@
  * Backend (FastAPI) data shapes and pure mappers to the frontend domain types.
  * Mapping happens here so backend contracts never change to fit the UI.
  */
-import type { ActivityEvent, Dataset, DatasetVersion, EvaluationResult, Experiment, ExperimentStatus, ExperimentSummary, LogLine, MetricScore, ModelConfig, ModelStats, Project, Provider, TestCase } from '@/types'
+import type { RegressionDetail } from './types'
+import type { ActivityEvent, Baseline, Dataset, DatasetVersion, EvaluationResult, Experiment, ExperimentStatus, ExperimentSummary, LogLine, MetricScore, MetricDelta, ModelConfig, ModelStats, Project, Provider, QualityGate, TestCase } from '@/types'
 
 // Backend DTOs
 
@@ -159,3 +160,41 @@ export function mapActivity(a: ActivityDto): ActivityEvent {
 const LOG_LEVEL: Record<ActivityDto['severity'], LogLine['level']> = { info: 'INFO', warning: 'WARN', error: 'ERROR' }
 
 export const activityLogLine = (a: ActivityDto): LogLine => ({ ts: a.occurred_at, level: LOG_LEVEL[a.severity], message: a.message })
+
+// Module 12: baselines, quality gates and regression comparison
+
+export interface BaselineDto { project_id: string; experiment_id: string; set_at: string }
+export interface GateDto { id: string; project_id: string; name: string; metric: QualityGate['metric']; threshold: number; enabled: boolean; created_at: string; updated_at: string }
+export interface GateResultDto { gate_id: string; name: string; metric: QualityGate['metric']; threshold: number; actual: number | null; status: 'passed' | 'failed' | 'skipped'; reason: string }
+export interface GateCheckDto { experiment_id: string; baseline_experiment_id: string | null; passed: boolean; results: GateResultDto[] }
+export interface DeltaDto { metric: string; baseline: number | null; candidate: number | null; delta_points: number | null; delta_relative_pct: number | null; severity: MetricDelta['severity'] }
+export interface CaseChangeDto { test_case_id: string; llm_model_id: string; position: number; input: string; baseline_score: number | null; candidate_score: number | null }
+export interface RegressionDto { baseline_id: string; candidate_id: string; compatible: boolean; issues: string[]; deltas: DeltaDto[]; newly_failed: CaseChangeDto[]; improved: CaseChangeDto[]; category_deltas: { category: string; baseline: number | null; candidate: number | null; delta_points: number | null }[]; gate_check: GateCheckDto }
+
+export const mapBaseline = (b: BaselineDto): Baseline => ({ projectId: b.project_id, experimentId: b.experiment_id, setAt: b.set_at })
+
+export const mapGate = (g: GateDto): QualityGate => ({ id: g.id, projectId: g.project_id, name: g.name, metric: g.metric, threshold: g.threshold, enabled: g.enabled })
+
+/** Gate check results in the shape the quality gates page renders. */
+export const mapGateResults = (c: GateCheckDto, projectId: string) => c.results.map((r) => ({
+  gate: { id: r.gate_id, projectId, name: r.name, metric: r.metric, threshold: r.threshold, enabled: true },
+  passed: r.status !== 'failed', actual: r.actual,
+  reason: r.status === 'skipped' ? `Skipped: ${r.reason}` : r.reason,
+}))
+
+// The judge delta is already reported as "correctness".
+const DELTA_METRIC: Record<string, string | null> = { correctness: 'correctness', pass_rate: 'pass_rate', exact_match: 'exact_match', token_f1: 'f1', semantic_similarity: 'semantic_similarity', llm_judge: null }
+const uniqueCases = (rows: CaseChangeDto[]) => [...new Set(rows.map((r) => r.test_case_id))]
+const nz = (v: number | null) => v ?? NaN
+
+export function mapRegression(r: RegressionDto): RegressionDetail {
+  const deltas: MetricDelta[] = r.deltas.flatMap((d) => {
+    const metric = DELTA_METRIC[d.metric] === undefined ? d.metric : DELTA_METRIC[d.metric]
+    return metric === null ? [] : [{ metric, baseline: nz(d.baseline), candidate: nz(d.candidate), deltaPoints: d.delta_points ?? 0, deltaRelativePct: d.delta_relative_pct ?? 0, severity: d.severity }]
+  })
+  return {
+    id: `${r.baseline_id}:${r.candidate_id}`, baselineId: r.baseline_id, candidateId: r.candidate_id, compatible: r.compatible,
+    deltas, newlyFailed: uniqueCases(r.newly_failed), improved: uniqueCases(r.improved), gatePassed: r.gate_check.passed, issues: r.issues,
+    categoryDeltas: r.category_deltas.map((c) => ({ category: c.category, baseline: nz(c.baseline), candidate: nz(c.candidate), deltaPoints: c.delta_points ?? 0 })),
+  }
+}

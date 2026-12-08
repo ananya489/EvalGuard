@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { httpApi } from '@/services/api/httpApi'
+import { gateCheck, httpApi } from '@/services/api/httpApi'
 import { ApiError, parseErrorBody } from '@/services/api/client'
 import { casesToJsonFile, mapModel, mapStatus, mapSummary, toBackendMetrics, toUiMetric } from '@/services/api/backend'
-import { mockApi } from '@/services/mock/mockApi'
 import { ids, installFakeBackend } from './fakeBackend'
 
 let backend: ReturnType<typeof installFakeBackend>
@@ -115,9 +114,33 @@ describe('httpApi against a fake backend', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
     await expect(httpApi.projects.list()).rejects.toThrow('Is the backend running?')
   })
-  it('keeps preview features on mock data and rejects unsupported actions', async () => {
-    expect(httpApi.qualityGates).toBe(mockApi.qualityGates)
-    await expect(httpApi.projects.setBaseline(ids.project, ids.experiment)).rejects.toMatchObject({ status: 501 })
+  it('sets and lists baselines', async () => {
+    await httpApi.projects.setBaseline(ids.project, ids.experiment)
+    expect(backend.calls[backend.calls.length - 1]).toMatchObject({ method: 'PUT', path: `/projects/${ids.project}/baseline`, body: { experiment_id: ids.experiment } })
+    expect(await httpApi.regressions.baselines()).toEqual([{ projectId: ids.project, experimentId: ids.experiment, setAt: '2026-12-08T10:00:00Z' }])
+  })
+  it('maps a regression comparison', async () => {
+    const r = await httpApi.regressions.compare('b1', 'c1')
+    expect(r).toMatchObject({ id: 'b1:c1', compatible: true, gatePassed: false, newlyFailed: [ids.case], improved: [], issues: [] })
+    // The judge delta is shown once, as correctness; token_f1 becomes the UI's f1.
+    expect(r.deltas.map((d) => d.metric)).toEqual(['correctness', 'pass_rate', 'f1'])
+    expect(r.deltas[0]).toMatchObject({ baseline: 0.9, candidate: 0.75, deltaPoints: -15, severity: 'critical' })
+    expect(r.categoryDeltas).toEqual([{ category: 'Networking', baseline: 0.9, candidate: 0.75, deltaPoints: -15 }])
+  })
+  it('manages quality gates through the backend', async () => {
+    expect(await httpApi.qualityGates.list()).toEqual([{ id: 'g1', projectId: ids.project, name: 'Correctness floor', metric: 'correctness_min', threshold: 0.8, enabled: true }])
+    const g = await httpApi.qualityGates.create({ projectId: ids.project, name: 'Budget', metric: 'cost_max_usd', threshold: 2, enabled: true })
+    expect(backend.calls.find((c) => c.method === 'POST')).toMatchObject({ path: `/projects/${ids.project}/quality-gates`, body: { name: 'Budget', metric: 'cost_max_usd', threshold: 2, enabled: true } })
+    expect((await httpApi.qualityGates.update(g.id, { enabled: false })).enabled).toBe(false)
+    await httpApi.qualityGates.remove(g.id)
+    expect(await httpApi.qualityGates.list()).toHaveLength(1)
+  })
+  it('maps server-side gate checks, marking skipped rules', async () => {
+    const results = await gateCheck(ids.experiment, ids.project)
+    expect(results.map((r) => [r.gate.name, r.passed, r.reason])).toEqual([
+      ['Correctness floor', false, '0.75 < 0.8'],
+      ['Budget', true, 'Skipped: Cost is unknown'],
+    ])
   })
   it('retry reruns the experiment and submits the new one', async () => {
     const e = await httpApi.experiments.retry(ids.experiment)

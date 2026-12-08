@@ -9,6 +9,7 @@ from app.models.evaluation_job import EvaluationJob
 from app.models.evaluation_result import EvaluationResult
 from app.models.evaluation_score import EvaluationScore
 from app.models.activity_event import ActivityEvent
+from app.models.quality import ProjectBaseline, QualityGate
 
 __all__ = [
     "Project",
@@ -22,4 +23,6 @@ __all__ = [
     "EvaluationResult",
     "EvaluationScore",
     "ActivityEvent",
+    "ProjectBaseline",
+    "QualityGate",
 ]

@@ -1,10 +1,9 @@
 import type { Api, NewExperimentInput, NewModelInput } from './types'
 import { ApiError, json, request as r, upload } from './client'
 import {
-  BACKEND_PROVIDERS, activityLogLine, casesToJsonFile, jobLogLine, mapActivity, mapDataset, mapExperiment, mapModel, mapProject, mapResult, mapTestCase, mapVersion, toBackendMetrics,
-  type ActivityDto, type DatasetDto, type ExperimentDto, type JobDto, type ModelDto, type Page, type ProgressDto, type ProjectDto, type ResultDto, type SummaryDto, type TestCaseDto, type VersionDto, type VersionRef,
+  BACKEND_PROVIDERS, activityLogLine, casesToJsonFile, jobLogLine, mapActivity, mapBaseline, mapDataset, mapGate, mapGateResults, mapRegression, mapExperiment, mapModel, mapProject, mapResult, mapTestCase, mapVersion, toBackendMetrics,
+  type ActivityDto, type BaselineDto, type DatasetDto, type ExperimentDto, type GateCheckDto, type GateDto, type RegressionDto, type JobDto, type ModelDto, type Page, type ProgressDto, type ProjectDto, type ResultDto, type SummaryDto, type TestCaseDto, type VersionDto, type VersionRef,
 } from './backend'
-import { mockApi } from '../mock/mockApi'
 import type { Experiment, ModelConfig, Project, TestCase } from '@/types'
 
 const PAGE = 100
@@ -19,8 +18,6 @@ export async function getAll<T>(path: string): Promise<T[]> {
     if (page.items.length < PAGE || items.length >= page.total) return items
   }
 }
-
-const notYet = (feature: string, module: string) => new ApiError(501, `${feature} is not available from the backend yet (planned for ${module}).`)
 
 // Lookups shared by several calls
 
@@ -91,7 +88,7 @@ export const httpApi: Api = {
     create: async (p) => mapProject(await r<ProjectDto>('/projects', json('POST', { name: p.name, description: p.description || undefined }))),
     update: async (id, p: Partial<Project>) => mapProject(await r<ProjectDto>(`/projects/${id}`, json('PATCH', { ...(p.name !== undefined && { name: p.name }), ...(p.description !== undefined && { description: p.description }) }))),
     remove: (id) => r(`/projects/${id}`, json('DELETE')),
-    setBaseline: () => Promise.reject(notYet('Baselines', 'Module 12')),
+    setBaseline: async (projectId, experimentId) => { await r(`/projects/${projectId}/baseline`, json('PUT', { experiment_id: experimentId })) },
   },
   datasets: {
     list: async () => {
@@ -178,9 +175,16 @@ export const httpApi: Api = {
       return [...events.map(activityLogLine), ...jobs.map((j) => jobLogLine(j, names.get(j.experiment_model_id) ?? 'model'))].sort((a, b) => a.ts.localeCompare(b.ts))
     },
   },
-  // Preview features: the backend gains these in Module 12.
-  regressions: mockApi.regressions,
-  qualityGates: mockApi.qualityGates,
+  regressions: {
+    baselines: async () => (await r<BaselineDto[]>('/baselines')).map(mapBaseline),
+    compare: async (baselineId, candidateId) => mapRegression(await r<RegressionDto>(`/regressions/compare?baseline_id=${baselineId}&candidate_id=${candidateId}`)),
+  },
+  qualityGates: {
+    list: async () => (await r<{ items: GateDto[] }>('/quality-gates')).items.map(mapGate),
+    create: async (g) => mapGate(await r<GateDto>(`/projects/${g.projectId}/quality-gates`, json('POST', { name: g.name, metric: g.metric, threshold: g.threshold, enabled: g.enabled }))),
+    update: async (id, p) => mapGate(await r<GateDto>(`/quality-gates/${id}`, json('PATCH', { ...(p.name !== undefined && { name: p.name }), ...(p.threshold !== undefined && { threshold: p.threshold }), ...(p.enabled !== undefined && { enabled: p.enabled }) }))),
+    remove: (id) => r(`/quality-gates/${id}`, json('DELETE')),
+  },
   // Newest 200 events; the activity page filters client-side.
   activity: {
     list: async () => {
@@ -189,6 +193,10 @@ export const httpApi: Api = {
     },
   },
 }
+
+/** Server-side gate evaluation for one completed experiment (real mode). */
+export const gateCheck = async (experimentId: string, projectId: string) =>
+  mapGateResults(await r<GateCheckDto>(`/experiments/${experimentId}/gate-check?record=false`, json('POST')), projectId)
 
 /** Raw backend reads used by the real-mode live monitor. */
 export const liveApi = {
