@@ -2,6 +2,7 @@ import type { Api, NewExperimentInput, NewModelInput } from './types'
 import { ApiError, json, request as r, upload } from './client'
 import {
   BACKEND_PROVIDERS, activityLogLine, casesToJsonFile, jobLogLine, mapActivity, mapBaseline, mapDataset, mapGate, mapGateResults, mapRegression, mapExperiment, mapModel, mapProject, mapResult, mapTestCase, mapVersion, toBackendMetrics,
+  mapDatasetSummary, type DatasetSummaryDto, type ExperimentOverviewDto,
   type ActivityDto, type BaselineDto, type DatasetDto, type ExperimentDto, type GateCheckDto, type GateDto, type RegressionDto, type JobDto, type ModelDto, type Page, type ProgressDto, type ProjectDto, type ResultDto, type SummaryDto, type TestCaseDto, type VersionDto, type VersionRef,
 } from './backend'
 import type { Experiment, ModelConfig, Project, TestCase } from '@/types'
@@ -21,7 +22,6 @@ export async function getAll<T>(path: string): Promise<T[]> {
 
 // Lookups shared by several calls
 
-const projectIds = async () => (await getAll<ProjectDto>('/projects')).map((p) => p.id)
 const versionsOf = (datasetId: string) => getAll<VersionDto>(`/datasets/${datasetId}/versions`)
 
 async function versionByNumber(datasetId: string, version: number): Promise<VersionDto> {
@@ -91,10 +91,8 @@ export const httpApi: Api = {
     setBaseline: async (projectId, experimentId) => { await r(`/projects/${projectId}/baseline`, json('PUT', { experiment_id: experimentId })) },
   },
   datasets: {
-    list: async () => {
-      const datasets = (await Promise.all((await projectIds()).map((p) => getAll<DatasetDto>(`/projects/${p}/datasets`)))).flat()
-      return Promise.all(datasets.map(async (d) => mapDataset(d, await versionsOf(d.id))))
-    },
+    // One paginated request for every dataset, including its latest version.
+    list: async () => (await getAll<DatasetSummaryDto>('/datasets')).map(mapDatasetSummary),
     get: async (id) => mapDataset(await r<DatasetDto>(`/datasets/${id}`), await versionsOf(id)),
     versions: async (id) => (await versionsOf(id)).map(mapVersion).sort((a, b) => b.version - a.version),
     cases: async (id, v) => {
@@ -133,14 +131,18 @@ export const httpApi: Api = {
     },
   },
   experiments: {
+    // One paginated request for all experiments (models, dataset version and
+    // progress included); summaries are only fetched for experiments with jobs.
     list: async () => {
-      const perProject = await Promise.all((await projectIds()).map(async (p) => {
-        const items = await getAll<ExperimentDto>(`/projects/${p}/experiments`)
-        if (!items.length) return []
-        const index = await versionIndex(p)
-        return Promise.all(items.map((e) => loadExperiment(e.id, index)))
+      const items = await getAll<ExperimentOverviewDto>('/experiments')
+      return Promise.all(items.map(async (e) => {
+        const summary = e.status === 'draft' ? undefined : await r<SummaryDto>(`/experiments/${e.id}/summary`)
+        return mapExperiment(e, {
+          progress: { progress_percent: e.progress.progress_percent } as ProgressDto,
+          summary,
+          version: { datasetId: e.dataset_id, version: e.dataset_version_number },
+        })
       }))
-      return perProject.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     },
     get: (id) => loadExperiment(id),
     create: createExperiment,

@@ -8,6 +8,7 @@ from app.api.v1.endpoints import models
 from app.db.session import get_db
 from app.security.deps import authorize_request
 from app.api.v1.endpoints.auth import router as auth_router
+from app.api.v1.endpoints.catalog import router as catalog_router
 from app.api.v1.endpoints.datasets import (
     router as datasets_router,
 )
@@ -38,6 +39,7 @@ api_router.include_router(results_router, dependencies=PROTECTED)
 api_router.include_router(activity_router, dependencies=PROTECTED)
 api_router.include_router(quality_router, dependencies=PROTECTED)
 api_router.include_router(auth_router, dependencies=PROTECTED)
+api_router.include_router(catalog_router, dependencies=PROTECTED)
 @api_router.get("/health", tags=["Health"])
 def health_check():
 

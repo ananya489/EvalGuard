@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.logging import get_logger
+from app.core.request_context import current_request_id
 
 
 logger = get_logger(__name__)
@@ -101,7 +102,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={
                 "error": {
                     "code": exc.code,
-                    "message": exc.message
+                    "message": exc.message,
+                    "request_id": current_request_id(),
                 }
             }
         )
@@ -129,7 +131,8 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "error": {
                     "code": "VALIDATION_ERROR",
                     "message": "Request validation failed",
-                    "details": details
+                    "details": details,
+                    "request_id": current_request_id(),
                 }
             }
         )
@@ -151,7 +154,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={
                 "error": {
                     "code": "INTERNAL_SERVER_ERROR",
-                    "message": "An unexpected error occurred"
+                    "message": "An unexpected error occurred",
+                    "request_id": current_request_id(),
                 }
             }
         )

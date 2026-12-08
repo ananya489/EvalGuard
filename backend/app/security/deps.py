@@ -39,7 +39,7 @@ class PermissionDeniedError(AppException):
 ADMIN_ONLY = {("POST", "/projects"), ("DELETE", "/projects/{project_id}")}
 GLOBAL_READS = {
     "/projects", "/models", "/models/{model_id}", "/activity",
-    "/baselines", "/quality-gates", "/auth/me",
+    "/baselines", "/quality-gates", "/auth/me", "/datasets", "/experiments",
 }
 READ_KEY_POSTS = {"/experiments/{experiment_id}/gate-check"}
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
