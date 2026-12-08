@@ -8,7 +8,9 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.constants.experiment import EvaluationMetric
 from app.core.exceptions import ResourceNotFoundError
+from app.evaluation.scorer import ScoringInput
 from app.llm.types import LLMRequest
 from app.models.evaluation_job import EvaluationJob
 from app.models.experiment import Experiment
@@ -35,6 +37,25 @@ class JobContext(BaseModel):
     system_prompt: str | None
     input: str
     context: str | None
+    expected_output: str
+
+    metrics: list[EvaluationMetric]
+    judge_provider: LLMProvider | None = None
+    judge_model_identifier: str | None = None
+    judge_timeout_seconds: int | None = None
+
+    def to_scoring_input(self, response_text: str) -> ScoringInput:
+
+        return ScoringInput(
+            metrics=self.metrics,
+            question=self.input,
+            context=self.context,
+            expected_output=self.expected_output,
+            response_text=response_text,
+            judge_provider=self.judge_provider,
+            judge_model_identifier=self.judge_model_identifier,
+            judge_timeout_seconds=self.judge_timeout_seconds,
+        )
 
     def to_request(self) -> LLMRequest:
 
@@ -76,8 +97,13 @@ def load_job_context(db: Session, job_id: uuid.UUID) -> JobContext:
             ExperimentModel.input_cost_per_million,
             ExperimentModel.output_cost_per_million,
             Experiment.system_prompt,
+            Experiment.metrics,
+            Experiment.judge_provider,
+            Experiment.judge_model_identifier,
+            Experiment.judge_timeout_seconds,
             TestCase.input,
             TestCase.context,
+            TestCase.expected_output,
         )
         .select_from(EvaluationJob)
         .join(
@@ -104,4 +130,9 @@ def load_job_context(db: Session, job_id: uuid.UUID) -> JobContext:
         system_prompt=row.system_prompt,
         input=row.input,
         context=row.context,
+        expected_output=row.expected_output,
+        metrics=row.metrics,
+        judge_provider=row.judge_provider,
+        judge_model_identifier=row.judge_model_identifier,
+        judge_timeout_seconds=row.judge_timeout_seconds,
     )

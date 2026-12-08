@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     field_validator,
+    model_validator,
 )
 
 from app.constants.experiment import (
@@ -80,6 +81,26 @@ class ExperimentCreate(BaseModel):
         default=None,
         max_length=10000,
     )
+
+    # Registered model used as the judge; required only for llm_judge.
+    judge_model_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_judge(self) -> "ExperimentCreate":
+
+        uses_judge = EvaluationMetric.LLM_JUDGE in self.metrics
+
+        if uses_judge and self.judge_model_id is None:
+            raise ValueError(
+                "judge_model_id is required when llm_judge is selected"
+            )
+
+        if not uses_judge and self.judge_model_id is not None:
+            raise ValueError(
+                "judge_model_id is only allowed with the llm_judge metric"
+            )
+
+        return self
 
     @field_validator("models")
     @classmethod
@@ -195,6 +216,11 @@ class ExperimentResponse(BaseModel):
 
     started_at: datetime | None
     completed_at: datetime | None
+
+    judge_llm_model_id: uuid.UUID | None = None
+    judge_provider: LLMProvider | None = None
+    judge_model_identifier: str | None = None
+    judge_timeout_seconds: int | None = None
 
 
 class ExperimentDetailResponse(ExperimentResponse):

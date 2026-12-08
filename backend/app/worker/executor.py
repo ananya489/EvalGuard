@@ -21,6 +21,7 @@ from app.core.exceptions import JobLeaseLostError
 from app.llm.accounting import apply_cost_accounting
 from app.llm.base import BaseLLMAdapter
 from app.llm.exceptions import LLMError
+from app.evaluation.scorer import EvaluationScorer
 from app.llm.factory import LLMAdapterFactory
 from app.schemas.evaluation_job import ClaimedJob
 from app.services.job_queue_service import JobQueueService
@@ -119,6 +120,7 @@ class JobExecutor:
     adapter_factory: AdapterFactory = default_adapter_factory
     settings: Settings = field(default_factory=lambda: default_settings)
     heartbeat_interval_seconds: float | None = None
+    scorer: EvaluationScorer = field(default_factory=EvaluationScorer)
 
     def _queue(self, db: Session) -> JobQueueService:
         return JobQueueService(db, settings=self.settings)
@@ -152,6 +154,11 @@ class JobExecutor:
                 interval,
             ) as heartbeat:
                 response = self._infer(context)
+                # Scoring may call embedding or judge models, so it also
+                # runs outside any transaction while the lease is renewed.
+                scores = self.scorer.score(
+                    context.to_scoring_input(response.text)
+                )
 
             if heartbeat.lease_lost.is_set():
                 return self._discard(job)
@@ -161,6 +168,7 @@ class JobExecutor:
                     job.id,
                     job.lease_token,
                     result=response,
+                    scores=scores,
                 )
 
             return JobOutcome.SUCCEEDED

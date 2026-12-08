@@ -28,6 +28,7 @@ from app.constants.job import (
 )
 from app.core.config import Settings, settings as default_settings
 from app.core.exceptions import JobLeaseLostError, ResourceNotFoundError
+from app.evaluation.scorer import ScoreOutcome
 from app.llm.types import LLMResponse
 from app.models.evaluation_job import EvaluationJob
 from app.models.experiment import Experiment
@@ -36,6 +37,9 @@ from app.repositories.evaluation_job_repository import (
 )
 from app.repositories.evaluation_result_repository import (
     EvaluationResultRepository,
+)
+from app.repositories.evaluation_score_repository import (
+    EvaluationScoreRepository,
 )
 from app.repositories.experiment_repository import ExperimentRepository
 from app.schemas.evaluation_job import ClaimedJob, RecoveryResult
@@ -60,6 +64,7 @@ class JobQueueService:
         self.jobs = EvaluationJobRepository(db)
         self.experiments = ExperimentRepository(db)
         self.results = EvaluationResultRepository(db)
+        self.scores = EvaluationScoreRepository(db)
 
     # Claiming
 
@@ -167,8 +172,10 @@ class JobQueueService:
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
         result: LLMResponse | None = None,
+        scores: list[ScoreOutcome] | None = None,
     ) -> None:
-        """Mark the job succeeded, storing ``result`` in the same transaction.
+        """Mark the job succeeded, storing ``result`` and ``scores`` in the
+        same transaction.
 
         The result is only written while the caller still holds the lease,
         so a stale worker can never overwrite a newer attempt's output.
@@ -180,6 +187,9 @@ class JobQueueService:
 
             if result is not None:
                 self.results.upsert_for_job(job, result)
+
+            if scores:
+                self.scores.upsert_for_job(job, scores)
 
             job.status = JobStatus.SUCCEEDED.value
             job.completed_at = func.now()

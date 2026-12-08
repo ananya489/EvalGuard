@@ -554,3 +554,29 @@ def test_parse_args_rejects_bad_concurrency(value):
 
     with pytest.raises(SystemExit):
         parse_args(["--concurrency", value])
+
+
+def test_executor_stores_scores_with_result(
+    test_engine,
+    session_factory,
+    submitted_experiment,
+):
+
+    from app.models.evaluation_score import EvaluationScore
+
+    executor = make_executor(session_factory)
+
+    assert executor.run_once() == JobOutcome.SUCCEEDED
+
+    with committed_session(test_engine) as db:
+        scores = db.scalars(
+            select(EvaluationScore).where(
+                EvaluationScore.experiment_id == submitted_experiment
+            )
+        ).all()
+
+    # The committed fixture selects only exact_match; the echo response
+    # ("echo: Question N") does not match "Answer N".
+    assert [(score.metric, score.score) for score in scores] == [
+        ("exact_match", 0.0)
+    ]

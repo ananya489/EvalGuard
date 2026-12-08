@@ -156,6 +156,22 @@ class ExperimentService:
                     )
                 )
 
+            judge = None
+
+            if data.judge_model_id is not None:
+
+                judge = self.db.get(LLMModel, data.judge_model_id)
+
+                if judge is None:
+                    raise ResourceNotFoundError(
+                        f"Judge model {data.judge_model_id} not found"
+                    )
+
+                if not judge.is_active:
+                    raise ConflictError(
+                        f"Judge model {judge.name} is inactive"
+                    )
+
             experiment = Experiment(
                 project_id=project_id,
                 dataset_version_id=version.id,
@@ -169,6 +185,14 @@ class ExperimentService:
                 test_case_count=version.test_case_count,
                 total_tasks=(
                     version.test_case_count * len(snapshots)
+                ),
+                judge_llm_model_id=judge.id if judge else None,
+                judge_provider=judge.provider if judge else None,
+                judge_model_identifier=(
+                    judge.model_identifier if judge else None
+                ),
+                judge_timeout_seconds=(
+                    min(judge.timeout_seconds, 600) if judge else None
                 ),
             )
 

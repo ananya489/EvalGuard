@@ -7,6 +7,7 @@ from app.models.experiment import Experiment
 from app.models.experiment_model import ExperimentModel
 from app.models.evaluation_job import EvaluationJob
 from app.models.evaluation_result import EvaluationResult
+from app.models.evaluation_score import EvaluationScore
 
 __all__ = [
     "Project",
@@ -18,4 +19,5 @@ __all__ = [
     "ExperimentModel",
     "EvaluationJob",
     "EvaluationResult",
+    "EvaluationScore",
 ]

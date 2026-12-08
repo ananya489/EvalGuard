@@ -253,6 +253,7 @@ from sqlalchemy.orm import Session
 
 from app.models.evaluation_job import EvaluationJob
 from app.models.evaluation_result import EvaluationResult
+from app.models.evaluation_score import EvaluationScore
 from app.models.experiment import Experiment
 
 
@@ -339,6 +340,11 @@ def committed_experiment(test_engine):
                 DatasetVersion.dataset_id.in_(dataset_ids)
             )
 
+            db.execute(
+                delete(EvaluationScore).where(
+                    EvaluationScore.experiment_id.in_(experiment_ids)
+                )
+            )
             db.execute(
                 delete(EvaluationResult).where(
                     EvaluationResult.experiment_id.in_(experiment_ids)
