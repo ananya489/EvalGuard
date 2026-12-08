@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gateCheck, httpApi } from '@/services/api/httpApi'
-import { ApiError, parseErrorBody } from '@/services/api/client'
+import { ApiError, getApiKey, parseErrorBody, request, setApiKey } from '@/services/api/client'
 import { casesToJsonFile, mapModel, mapStatus, mapSummary, toBackendMetrics, toUiMetric } from '@/services/api/backend'
 import { ids, installFakeBackend } from './fakeBackend'
 
@@ -154,5 +154,24 @@ describe('httpApi against a fake backend', () => {
     expect(events[0]).toMatchObject({ id: 'a2', type: 'experiment', severity: 'info', resource: `experiment:${ids.experiment.slice(0, 8)}` })
     expect(events[1]).toMatchObject({ type: 'worker', severity: 'warning', description: 'Worker lease expired; job requeued' })
     expect(events[0].details).toMatchObject({ action: 'completed', jobs: { succeeded: 1 } })
+  })
+})
+
+describe('API key handling', () => {
+  afterEach(() => { setApiKey('') })
+  it('sends the saved key as a bearer token, including uploads', async () => {
+    setApiKey('eg_valid')
+    expect(getApiKey()).toBe('eg_valid')
+    await httpApi.projects.list()
+    await httpApi.datasets.addVersion(ids.dataset, { cases: [{ id: 't', input: 'Q', expected_output: 'A' }], totalRecords: 1 })
+    expect(backend.calls.every((c) => c.headers?.Authorization === 'Bearer eg_valid')).toBe(true)
+  })
+  it('sends no Authorization header without a key', async () => {
+    await httpApi.projects.list()
+    expect(backend.calls[0].headers?.Authorization).toBeUndefined()
+  })
+  it('explains how to fix a 401', async () => {
+    setApiKey('eg_wrong')
+    await expect(request('/auth/me')).rejects.toThrow('A valid API key is required. Add a valid API key in Settings.')
   })
 })

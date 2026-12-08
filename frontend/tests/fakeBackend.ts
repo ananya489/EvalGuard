@@ -54,14 +54,14 @@ const regression = (baseline: string, candidate: string) => ({
   gate_check: { experiment_id: candidate, baseline_experiment_id: baseline, passed: false, results: [] },
 })
 
-export interface Call { method: string; path: string; body?: unknown }
+export interface Call { method: string; path: string; body?: unknown; headers?: Record<string, string> }
 
 export function installFakeBackend() {
   const db = seed()
   const calls: Call[] = []
   let nextId = 100
 
-  const handle = async (method: string, url: URL, body: unknown) => {
+  const handle = async (method: string, url: URL, body: unknown, init?: RequestInit) => {
     const p = url.pathname.replace(/^\/api\/v1/, '')
     const ok = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
     const notFound = () => ok({ error: { code: 'RESOURCE_NOT_FOUND', message: 'Not found' } }, 404)
@@ -101,6 +101,10 @@ export function installFakeBackend() {
       if (method === 'DELETE') return new Response(null, { status: 204 })
       return ok(x)
     }
+    if (p === '/auth/me') {
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization
+      return auth === 'Bearer eg_valid' ? ok({ key_id: 'k1', name: 'Team key', role: 'write', project_id: ids.project }) : ok({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'A valid API key is required' } }, 401)
+    }
     if (method === 'GET' && p === '/baselines') return ok(baselines)
     if (method === 'PUT' && (m = p.match(/^\/projects\/([^/]+)\/baseline$/))) { const b = { project_id: m[1], experiment_id: (body as { experiment_id: string }).experiment_id, set_at: T }; baselines.splice(0, baselines.length, b); return ok(b) }
     if (method === 'GET' && p === '/regressions/compare') return ok(regression(url.searchParams.get('baseline_id')!, url.searchParams.get('candidate_id')!))
@@ -135,8 +139,8 @@ export function installFakeBackend() {
     const url = new URL(String(input))
     const method = (init?.method ?? 'GET').toUpperCase()
     const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined
-    calls.push({ method, path: url.pathname.replace(/^\/api\/v1/, '') + url.search, body })
-    return handle(method, url, body)
+    calls.push({ method, path: url.pathname.replace(/^\/api\/v1/, '') + url.search, body, headers: { ...(init?.headers as Record<string, string> | undefined) } })
+    return handle(method, url, body, init)
   })
   vi.stubGlobal('fetch', fetchStub)
   return { db, calls }

@@ -27,7 +27,7 @@ class ActivityEvent(Base):
     __table_args__ = (
         CheckConstraint(
             "event_type IN ('project', 'dataset', 'model', "
-            "'experiment', 'job', 'worker')",
+            "'experiment', 'job', 'worker', 'auth')",
             name="ck_activity_event_type",
         ),
         CheckConstraint(

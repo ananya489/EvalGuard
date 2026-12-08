@@ -5,6 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.security.deps import get_principal, project_scope
+from app.security.keys import Principal
 from app.db.session import get_db
 from app.schemas.activity import (
     ActivityEventType,
@@ -28,6 +30,7 @@ TrackingServiceDep = Annotated[TrackingService, Depends(get_tracking_service)]
 @router.get("/activity", response_model=ActivityListResponse)
 def list_activity(
     service: TrackingServiceDep,
+    principal: Annotated[Principal, Depends(get_principal)],
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     project_id: uuid.UUID | None = None,
@@ -39,7 +42,7 @@ def list_activity(
     return service.list_activity(
         limit=limit,
         offset=offset,
-        project_id=project_id,
+        project_id=project_scope(principal, project_id),
         experiment_id=experiment_id,
         event_type=event_type,
         severity=severity,

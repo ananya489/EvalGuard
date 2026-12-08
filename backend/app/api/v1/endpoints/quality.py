@@ -7,6 +7,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.security.deps import get_principal, project_scope
+from app.security.keys import Principal
 from app.db.session import get_db
 from app.schemas.quality import (
     BaselineResponse,
@@ -34,8 +36,11 @@ QualityServiceDep = Annotated[QualityService, Depends(get_quality_service)]
 # Baselines
 
 @router.get("/baselines", response_model=list[BaselineResponse])
-def list_baselines(service: QualityServiceDep):
-    return service.list_baselines()
+def list_baselines(service: QualityServiceDep, principal: Annotated[Principal, Depends(get_principal)]):
+    baselines = service.list_baselines()
+    if principal.is_admin:
+        return baselines
+    return [b for b in baselines if b.project_id == principal.project_id]
 
 
 @router.get("/projects/{project_id}/baseline", response_model=BaselineResponse)
@@ -64,8 +69,12 @@ def compare(baseline_id: uuid.UUID, candidate_id: uuid.UUID, service: QualitySer
 # Quality gates
 
 @router.get("/quality-gates", response_model=QualityGateListResponse)
-def list_gates(service: QualityServiceDep, project_id: uuid.UUID | None = None):
-    return service.list_gates(project_id)
+def list_gates(
+    service: QualityServiceDep,
+    principal: Annotated[Principal, Depends(get_principal)],
+    project_id: uuid.UUID | None = None,
+):
+    return service.list_gates(project_scope(principal, project_id))
 
 
 @router.post(

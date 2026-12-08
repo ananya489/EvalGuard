@@ -1,6 +1,17 @@
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
 export const USE_MOCK_API: boolean = import.meta.env.VITE_USE_MOCK_API !== 'false'
 
+const KEY_STORAGE = 'evalguard.apiKey'
+
+/** API key for real mode, kept in this browser's localStorage only. */
+export function getApiKey(): string {
+  try { return localStorage.getItem(KEY_STORAGE) ?? '' } catch { return '' }
+}
+export function setApiKey(key: string): void {
+  try { if (key) localStorage.setItem(KEY_STORAGE, key); else localStorage.removeItem(KEY_STORAGE) } catch { /* storage unavailable */ }
+}
+const authHeaders = (): Record<string, string> => { const k = getApiKey(); return k ? { Authorization: `Bearer ${k}` } : {} }
+
 export class ApiError extends Error {
   status: number
   code?: string
@@ -32,17 +43,21 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
   } catch {
     throw new ApiError(0, `Cannot reach the EvalGuard API at ${API_BASE_URL}. Is the backend running?`)
   }
-  if (!res.ok) throw parseErrorBody(res.status, await res.text(), res.statusText)
+  if (!res.ok) {
+    const error = parseErrorBody(res.status, await res.text(), res.statusText)
+    if (res.status === 401) error.message = `${error.message}. Add a valid API key in Settings.`
+    throw error
+  }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }
 
 export function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  return send<T>(path, { ...init, headers: { 'Content-Type': 'application/json', ...init.headers } })
+  return send<T>(path, { ...init, headers: { 'Content-Type': 'application/json', ...authHeaders(), ...init.headers } })
 }
 
 /** Multipart upload; the browser sets the Content-Type boundary itself. */
 export function upload<T>(path: string, form: FormData): Promise<T> {
-  return send<T>(path, { method: 'POST', body: form })
+  return send<T>(path, { method: 'POST', body: form, headers: authHeaders() })
 }
 
 export const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })

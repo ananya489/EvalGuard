@@ -25,7 +25,7 @@ export interface MetricSummaryDto { metric: BackendMetric; mean: number | null; 
 export interface AggregateDto { jobs: { total: number; queued: number; running: number; succeeded: number; failed: number; cancelled: number }; results: number; metrics: MetricSummaryDto[]; latency: { mean_ms: number | null; p50_ms: number | null; p95_ms: number | null }; tokens: { input_total: number | null; output_total: number | null }; cost: { total_usd: string | null } }
 export interface SummaryDto { experiment_id: string; is_final: boolean; primary_metric: BackendMetric; overall: AggregateDto; models: (AggregateDto & { experiment_model_id: string; rank: number | null })[] }
 
-export interface ActivityDto { id: string; occurred_at: string; event_type: 'project' | 'dataset' | 'model' | 'experiment' | 'job' | 'worker'; action: string; severity: 'info' | 'warning' | 'error'; resource_type: string; resource_id: string; project_id: string | null; experiment_id: string | null; message: string; details: Record<string, unknown> | null }
+export interface ActivityDto { id: string; occurred_at: string; event_type: 'project' | 'dataset' | 'model' | 'experiment' | 'job' | 'worker' | 'auth'; action: string; severity: 'info' | 'warning' | 'error'; resource_type: string; resource_id: string; project_id: string | null; experiment_id: string | null; message: string; details: Record<string, unknown> | null }
 
 export type BackendProvider = 'gemini' | 'groq' | 'ollama'
 export const BACKEND_PROVIDERS: readonly Provider[] = ['gemini', 'groq', 'ollama']

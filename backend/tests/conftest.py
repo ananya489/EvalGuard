@@ -9,6 +9,10 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app as fastapi_app
+from app.security.deps import get_principal
+from app.security.keys import Principal
+
+TEST_ADMIN = Principal(key_id=None, name="test-admin", role="admin", project_id=None)
 
 import app.models
 
@@ -69,6 +73,29 @@ def db_session(test_engine):
 
 @pytest.fixture
 def client(db_session):
+    """Client authenticated as an admin, so feature tests skip key setup.
+
+    Authentication itself is covered by tests using ``auth_client``.
+    """
+
+    def override_get_db():
+        yield db_session
+
+    fastapi_app.dependency_overrides[get_db] = override_get_db
+    fastapi_app.dependency_overrides[get_principal] = lambda: TEST_ADMIN
+
+    try:
+        with TestClient(fastapi_app) as test_client:
+            yield test_client
+
+    finally:
+        fastapi_app.dependency_overrides.pop(get_db, None)
+        fastapi_app.dependency_overrides.pop(get_principal, None)
+
+
+@pytest.fixture
+def auth_client(db_session):
+    """Client with real API-key authentication enforced."""
 
     def override_get_db():
         yield db_session

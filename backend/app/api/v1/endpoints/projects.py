@@ -5,6 +5,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.security.deps import get_principal, project_scope
+from app.security.keys import Principal
 from app.db.session import get_db
 from app.services import ProjectService
 from app.schemas.project import (
@@ -55,9 +57,20 @@ def create_project(
 )
 def list_projects(
     service: ProjectServiceDep,
+    principal: Annotated[Principal, Depends(get_principal)],
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0
 ):
+
+    if not principal.is_admin:
+        # Project-scoped keys see only their own project.
+        project = service.get_project(principal.project_id)
+        return ProjectListResponse(
+            items=[project] if offset == 0 else [],
+            total=1,
+            limit=limit,
+            offset=offset,
+        )
 
     return service.list_projects(
         limit=limit,

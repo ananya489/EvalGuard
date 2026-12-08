@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Checkbox, Field, Input, Select } from '@/components/ui/form'
 import { providerLabel } from '@/components/common/badges'
+import { REAL_MODE } from '@/components/common/ModeNotice'
+import { ApiKeyCard } from './ApiKeyCard'
 import { resetDb } from '@/services/mock/db'
 import { useSettings } from '@/stores/settings'
 import { toast } from '@/stores/toast'
@@ -23,6 +25,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Preferences are stored locally in this browser. Authentication and provider credentials are placeholders until the backend exists." />
       <div className="grid gap-4 lg:grid-cols-2">
+        {REAL_MODE && <ApiKeyCard />}
         <Card><CardHeader title="User profile" /><CardBody className="space-y-3"><Field label="Name" htmlFor="s-name"><Input id="s-name" value={s.name} onChange={(e) => s.update({ name: e.target.value })} /></Field><Field label="Email" htmlFor="s-mail"><Input id="s-mail" type="email" value={s.email} onChange={(e) => s.update({ email: e.target.value })} /></Field></CardBody></Card>
         <Card><CardHeader title="Workspace" /><CardBody className="space-y-3"><Field label="Workspace name" htmlFor="s-ws"><Input id="s-ws" value={s.workspace} onChange={(e) => s.update({ workspace: e.target.value })} /></Field>
           <div className="flex items-center justify-between rounded-md border p-3 text-sm"><span>Reset mock data to defaults</span><Button variant="danger" size="sm" onClick={() => setReset(true)}>Reset</Button></div></CardBody></Card>
