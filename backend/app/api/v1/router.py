@@ -18,6 +18,9 @@ from app.api.v1.endpoints.results import (
 from app.api.v1.endpoints.activity import (
     router as activity_router,
 )
+from app.api.v1.endpoints.quality import (
+    router as quality_router,
+)
 logger = logging.getLogger(__name__)
 
 api_router = APIRouter()
@@ -27,6 +30,7 @@ api_router.include_router(models.router)
 api_router.include_router(experiments_router)
 api_router.include_router(results_router)
 api_router.include_router(activity_router)
+api_router.include_router(quality_router)
 @api_router.get("/health", tags=["Health"])
 def health_check():
 

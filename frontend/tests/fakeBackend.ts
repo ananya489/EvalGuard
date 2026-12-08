@@ -39,6 +39,21 @@ const activity = [
   { id: 'a0', occurred_at: '2026-12-08T09:59:00Z', event_type: 'project', action: 'created', severity: 'info', resource_type: 'project', resource_id: ids.project, project_id: ids.project, experiment_id: null, message: 'Project "Networking Evaluation" created', details: null },
 ]
 
+const baselines: { project_id: string; experiment_id: string; set_at: string }[] = []
+const gates = [{ id: 'g1', project_id: ids.project, name: 'Correctness floor', metric: 'correctness_min', threshold: 0.8, enabled: true, created_at: T, updated_at: T }]
+const regression = (baseline: string, candidate: string) => ({
+  baseline_id: baseline, candidate_id: candidate, compatible: true, issues: [],
+  deltas: [
+    { metric: 'correctness', baseline: 0.9, candidate: 0.75, delta_points: -15, delta_relative_pct: -16.6667, severity: 'critical' },
+    { metric: 'pass_rate', baseline: 1, candidate: 0.5, delta_points: -50, delta_relative_pct: -50, severity: 'critical' },
+    { metric: 'token_f1', baseline: 0.8, candidate: 0.8, delta_points: 0, delta_relative_pct: 0, severity: 'none' },
+    { metric: 'llm_judge', baseline: 0.9, candidate: 0.75, delta_points: -15, delta_relative_pct: -16.6667, severity: 'critical' },
+  ],
+  newly_failed: [{ test_case_id: ids.case, llm_model_id: ids.model, position: 1, input: 'What is TCP?', baseline_score: 1, candidate_score: 0 }],
+  improved: [], category_deltas: [{ category: 'Networking', baseline: 0.9, candidate: 0.75, delta_points: -15 }],
+  gate_check: { experiment_id: candidate, baseline_experiment_id: baseline, passed: false, results: [] },
+})
+
 export interface Call { method: string; path: string; body?: unknown }
 
 export function installFakeBackend() {
@@ -86,6 +101,20 @@ export function installFakeBackend() {
       if (method === 'DELETE') return new Response(null, { status: 204 })
       return ok(x)
     }
+    if (method === 'GET' && p === '/baselines') return ok(baselines)
+    if (method === 'PUT' && (m = p.match(/^\/projects\/([^/]+)\/baseline$/))) { const b = { project_id: m[1], experiment_id: (body as { experiment_id: string }).experiment_id, set_at: T }; baselines.splice(0, baselines.length, b); return ok(b) }
+    if (method === 'GET' && p === '/regressions/compare') return ok(regression(url.searchParams.get('baseline_id')!, url.searchParams.get('candidate_id')!))
+    if (method === 'GET' && p === '/quality-gates') return ok({ items: gates })
+    if (method === 'POST' && (m = p.match(/^\/projects\/([^/]+)\/quality-gates$/))) { const g = { id: `g${nextId++}`, project_id: m[1], ...(body as object), enabled: true, created_at: T, updated_at: T }; gates.push(g as never); return ok(g, 201) }
+    if ((m = p.match(/^\/quality-gates\/([^/]+)$/))) {
+      const g = gates.find((x) => x.id === m![1]); if (!g) return notFound()
+      if (method === 'DELETE') { gates.splice(gates.indexOf(g), 1); return new Response(null, { status: 204 }) }
+      Object.assign(g, body); return ok(g)
+    }
+    if ((m = p.match(/^\/experiments\/([^/]+)\/gate-check$/))) return ok({ experiment_id: m[1], baseline_experiment_id: null, passed: false, results: [
+      { gate_id: 'g1', name: 'Correctness floor', metric: 'correctness_min', threshold: 0.8, actual: 0.75, status: 'failed', reason: '0.75 < 0.8' },
+      { gate_id: 'g2', name: 'Budget', metric: 'cost_max_usd', threshold: 1, actual: null, status: 'skipped', reason: 'Cost is unknown' },
+    ] })
     if (method === 'GET' && p === '/activity') return ok(page(activity, url))
     if ((m = p.match(/^\/experiments\/([^/]+)\/activity$/))) return ok(page(activity.filter((a) => a.experiment_id === m![1]), url))
     if ((m = p.match(/^\/experiments\/([^/]+)\/rerun$/))) {

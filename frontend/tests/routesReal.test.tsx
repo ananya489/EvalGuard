@@ -36,9 +36,11 @@ describe('route smoke tests (real backend mode)', () => {
     }, 30000)
   }
 
-  it('labels preview-only pages', async () => {
+  it('quality gates show backend rules and server-side results', async () => {
     renderAt('/quality-gates')
-    await waitFor(() => expect(screen.getByText('Preview data')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Correctness floor').length).toBeGreaterThan(0))
+    expect(screen.queryByText('Preview data')).not.toBeInTheDocument()
+    expect(screen.getByText(/gate-check\?strict=true/)).toBeInTheDocument()
   })
 
   it('shows the real activity feed without a preview label', async () => {
