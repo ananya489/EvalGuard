@@ -6,19 +6,38 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from app.api.v1.endpoints import models
 from app.db.session import get_db
+from app.security.deps import authorize_request
+from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.datasets import (
     router as datasets_router,
 )
 from app.api.v1.endpoints.experiments import (
     router as experiments_router,
 )
+from app.api.v1.endpoints.results import (
+    router as results_router,
+)
+from app.api.v1.endpoints.activity import (
+    router as activity_router,
+)
+from app.api.v1.endpoints.quality import (
+    router as quality_router,
+)
 logger = logging.getLogger(__name__)
 
 api_router = APIRouter()
-api_router.include_router(projects_router)
-api_router.include_router(datasets_router)
-api_router.include_router(models.router)
-api_router.include_router(experiments_router)
+
+# Every resource router requires an authorized API key; health checks stay public.
+PROTECTED = [Depends(authorize_request)]
+
+api_router.include_router(projects_router, dependencies=PROTECTED)
+api_router.include_router(datasets_router, dependencies=PROTECTED)
+api_router.include_router(models.router, dependencies=PROTECTED)
+api_router.include_router(experiments_router, dependencies=PROTECTED)
+api_router.include_router(results_router, dependencies=PROTECTED)
+api_router.include_router(activity_router, dependencies=PROTECTED)
+api_router.include_router(quality_router, dependencies=PROTECTED)
+api_router.include_router(auth_router, dependencies=PROTECTED)
 @api_router.get("/health", tags=["Health"])
 def health_check():
 

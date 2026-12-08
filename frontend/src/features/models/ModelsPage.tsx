@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ExecutionBadge, ProviderBadge, StatusBadge } from '@/components/common/badges'
+import { REAL_MODE } from '@/components/common/ModeNotice'
 import { PageHeader } from '@/components/common/PageHeader'
 import { QueryState } from '@/components/common/states'
 import { DataTable } from '@/components/tables/DataTable'
@@ -43,7 +44,7 @@ export default function ModelsPage() {
   ]
   return (
     <>
-      <PageHeader title="Model Registry" description="Register cloud and local models. Multiple configurations of the same model are allowed. Connection tests are simulated." actions={<Button variant="primary" onClick={() => setDlg({ open: true })}><Plus className="h-4 w-4" />Add model</Button>} />
+      <PageHeader title="Model Registry" description={REAL_MODE ? 'Register Gemini, Groq and Ollama models. Connection tests send one short prompt to the provider. Removing a model deactivates it so past experiments stay intact.' : 'Register cloud and local models. Multiple configurations of the same model are allowed. Connection tests are simulated.'} actions={<Button variant="primary" onClick={() => setDlg({ open: true })}><Plus className="h-4 w-4" />Add model</Button>} />
       <QueryState isLoading={isLoading} error={error} refetch={() => void refetch()}><DataTable data={data} columns={cols} searchPlaceholder="Search models..." /></QueryState>
       <ModelFormDialog open={dlg.open} onOpenChange={(o) => setDlg((d) => ({ ...d, open: o }))} model={dlg.model}
         onSubmit={(v) => (dlg.model?.id ? update.mutate({ id: dlg.model.id, v }) : create.mutate(v))} />

@@ -28,6 +28,12 @@ class TestCase(Base):
             "position",
             name="uq_test_case_position",
         ),
+        # Target of the evaluation_jobs composite foreign key.
+        UniqueConstraint(
+            "id",
+            "dataset_version_id",
+            name="uq_test_case_id_dataset_version",
+        ),
         CheckConstraint(
             "position >= 1",
             name="ck_test_case_position_positive",

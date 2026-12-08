@@ -4,7 +4,8 @@ import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartCard, COLORS, axis, grid, tooltipStyle } from '@/components/charts/theme'
-import { SimulatedBadge, StatusBadge } from '@/components/common/badges'
+import { StatusBadge } from '@/components/common/badges'
+import { ModeBadge } from '@/components/common/ModeNotice'
 import { KpiCard } from '@/components/common/KpiCard'
 import { PageHeader } from '@/components/common/PageHeader'
 import { QueryState } from '@/components/common/states'
@@ -46,7 +47,7 @@ export default function ExperimentResultsPage() {
   return (
     <QueryState isLoading={exp.isLoading || res.isLoading} error={exp.error ?? res.error} refetch={() => void exp.refetch()}>
       {e && (<>
-        <PageHeader title={e.name} description={e.description} actions={<><SimulatedBadge /><StatusBadge status={e.status} />
+        <PageHeader title={e.name} description={e.description} actions={<><ModeBadge simulated={e.simulated} /><StatusBadge status={e.status} />
           {live && <Button variant="primary" onClick={() => nav(`/experiments/${e.id}/live`)}><Radio className="h-4 w-4" />Live monitor</Button>}
           <Button onClick={() => base.mutate(undefined)} disabled={e.status !== 'completed'}><Star className="h-4 w-4" />Set as baseline</Button>
           <Button onClick={() => downloadCsv(`${e.id}-results.csv`, exportRows)}><Download className="h-4 w-4" />CSV</Button><Button onClick={() => downloadJson(`${e.id}-results.json`, res.data)}><Download className="h-4 w-4" />JSON</Button></>} />

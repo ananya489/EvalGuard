@@ -12,7 +12,13 @@ import { useCreateExperiment, useDatasetCases, useDatasets, useDatasetVersions, 
 import { DEFAULT_PROFILE, PROFILES } from '@/mocks/seed'
 import { detailsSchema, settingsSchema } from '@/schemas/experiment'
 import { fmtMoney, fmtNum } from '@/utils/format'
-import { CATEGORIES, DEFAULT_METRICS, METRICS } from './metrics'
+import { CATEGORIES, DEFAULT_METRICS as ALL_DEFAULT_METRICS, METRICS as ALL_METRICS } from './metrics'
+import { REAL_MODE } from '@/components/common/ModeNotice'
+import { BACKEND_SUPPORTED_UI_METRICS, OPERATIONAL_METRICS } from '@/services/api/backend'
+
+// In real mode only offer metrics the backend scores (operational ones are always measured).
+const METRICS = REAL_MODE ? ALL_METRICS.filter((m) => BACKEND_SUPPORTED_UI_METRICS.has(m.key) || OPERATIONAL_METRICS.has(m.key)) : ALL_METRICS
+const DEFAULT_METRICS = REAL_MODE ? ALL_DEFAULT_METRICS.filter((k) => METRICS.some((m) => m.key === k)) : ALL_DEFAULT_METRICS
 
 const STEPS = ['Details', 'Dataset', 'Models', 'Metrics', 'Execution', 'Review & run']
 const num = (v: string) => (v.trim() === '' ? NaN : Number(v))
@@ -53,7 +59,7 @@ export default function ExperimentWizardPage() {
   const pickAll = picked === 'all'
   return (
     <>
-      <PageHeader title="New experiment" description="Configure a simulated evaluation run. No real model requests are made." />
+      <PageHeader title="New experiment" description={REAL_MODE ? 'Configure an evaluation run. It is submitted to the job queue and executed by background workers against the selected models.' : 'Configure a simulated evaluation run. No real model requests are made.'} />
       <Stepper steps={STEPS} current={step} />
       <Card><CardBody className="space-y-4">
         {step === 0 && (<div className="max-w-xl space-y-4">
@@ -107,7 +113,7 @@ export default function ExperimentWizardPage() {
             <div><span className="text-muted">Judge requests (est.):</span> {judgeReq === undefined ? 'n/a (no judge model)' : `${fmtNum(judgeReq)} (${judgeMetrics.length} judge metric${judgeMetrics.length === 1 ? '' : 's'} per task)`}</div>
             <div><span className="text-muted">Estimated cost (mock pricing):</span> {fmtMoney(estCost)}</div>
             {budget && estCost > Number(budget) && <p className="flex items-center gap-1 text-warning"><AlertTriangle className="h-3.5 w-3.5" />Estimate exceeds the cost budget.</p>}
-            <p className="text-xs text-muted">Execution is simulated; no real model inference or API calls are made.</p></CardBody></Card>
+            <p className="text-xs text-muted">{REAL_MODE ? 'All test cases in the selected dataset version are evaluated; thresholds are kept for display only until quality gates arrive in Module 12.' : 'Execution is simulated; no real model inference or API calls are made.'}</p></CardBody></Card>
         </div>)}
         <div className="flex justify-between border-t pt-4">
           <Button disabled={step === 0} onClick={() => setStep(step - 1)}>Back</Button>

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { StatusBadge } from '@/components/common/badges'
+import { REAL_MODE } from '@/components/common/ModeNotice'
 import { PageHeader } from '@/components/common/PageHeader'
 import { QueryState } from '@/components/common/states'
 import { DataTable } from '@/components/tables/DataTable'
@@ -52,7 +53,7 @@ export default function ExperimentsPage() {
   ]
   return (
     <>
-      <PageHeader title="Experiments" description="Batch evaluation runs across models and datasets (simulated execution)." actions={<Button variant="primary" onClick={() => nav('/experiments/new')}><Plus className="h-4 w-4" />New experiment</Button>} />
+      <PageHeader title="Experiments" description={REAL_MODE ? 'Batch evaluation runs across models and datasets, executed by background workers.' : 'Batch evaluation runs across models and datasets (simulated execution).'} actions={<Button variant="primary" onClick={() => nav('/experiments/new')}><Plus className="h-4 w-4" />New experiment</Button>} />
       <QueryState isLoading={ex.isLoading} error={ex.error} refetch={() => void ex.refetch()}>
         <DataTable data={rows} columns={cols} searchPlaceholder="Search experiments..." initialSort={[{ id: 'created', desc: true }]} onRowClick={(e) => nav(live(e) ? `/experiments/${e.id}/live` : `/experiments/${e.id}`)}
           toolbar={<Select aria-label="Filter by status" className="w-44" value={status} onChange={(e) => setStatus(e.target.value)}><option value="all">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</Select>} />

@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     CheckConstraint,
     Index,
+    UniqueConstraint,
     func,
     text,
 )
@@ -26,6 +27,12 @@ class Experiment(Base):
     __tablename__ = "experiments"
 
     __table_args__ = (
+        # Target of the evaluation_jobs composite foreign key.
+        UniqueConstraint(
+            "id",
+            "dataset_version_id",
+            name="uq_experiment_id_dataset_version",
+        ),
         CheckConstraint(
             "status IN ('draft', 'queued', 'running', "
             "'completed', 'failed', 'cancelled')",
@@ -42,6 +49,17 @@ class Experiment(Base):
         CheckConstraint(
             "jsonb_typeof(metrics) = 'array'",
             name="ck_experiment_metrics_type",
+        ),
+        # Judge snapshot is all-or-nothing.
+        CheckConstraint(
+            "(judge_llm_model_id IS NULL AND judge_provider IS NULL "
+            "AND judge_model_identifier IS NULL "
+            "AND judge_timeout_seconds IS NULL) "
+            "OR (judge_llm_model_id IS NOT NULL "
+            "AND judge_provider IN ('gemini', 'groq', 'ollama') "
+            "AND judge_model_identifier IS NOT NULL "
+            "AND judge_timeout_seconds BETWEEN 1 AND 600)",
+            name="ck_experiment_judge_snapshot",
         ),
         Index(
             "ix_experiments_project_status",
@@ -124,5 +142,34 @@ class Experiment(Base):
 
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # Lineage: the experiment this one was rerun from (Module 11).
+    parent_experiment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("experiments.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    # Snapshot of the LLM judge used by the llm_judge metric.
+    judge_llm_model_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("llm_models.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
+    judge_provider: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
+    )
+
+    judge_model_identifier: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
+    judge_timeout_seconds: Mapped[int | None] = mapped_column(
+        Integer,
         nullable=True,
     )

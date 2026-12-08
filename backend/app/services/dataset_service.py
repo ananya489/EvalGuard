@@ -4,6 +4,7 @@ import logging
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.services.activity import record_event
 from app.core.exceptions import (
     ResourceNotFoundError,
     ConflictError,
@@ -94,6 +95,13 @@ class DatasetService:
                 data=data,
             )
 
+            record_event(
+                self.db, event_type="dataset", action="created",
+                resource_type="dataset", resource_id=dataset.id,
+                project_id=project_id,
+                message=f'Dataset "{dataset.name}" created',
+            )
+
             self.db.commit()
 
             return dataset
@@ -171,6 +179,14 @@ class DatasetService:
                 data=data,
             )
 
+            record_event(
+                self.db, event_type="dataset", action="updated",
+                resource_type="dataset", resource_id=dataset_id,
+                project_id=updated_dataset.project_id,
+                message=f'Dataset "{updated_dataset.name}" updated',
+                details={"fields": sorted(data.model_dump(exclude_unset=True))},
+            )
+
             self.db.commit()
 
             return updated_dataset
@@ -209,6 +225,13 @@ class DatasetService:
                 raise ConflictError(
                     "Cannot delete a dataset containing versions"
                 )
+
+            record_event(
+                self.db, event_type="dataset", action="deleted",
+                resource_type="dataset", resource_id=dataset.id,
+                project_id=dataset.project_id,
+                message=f'Dataset "{dataset.name}" deleted',
+            )
 
             self.dataset_repo.delete(dataset)
 
@@ -325,6 +348,22 @@ class DatasetService:
                 raise RuntimeError(
                     "Test case insertion count mismatch"
                 )
+
+            record_event(
+                self.db, event_type="dataset", action="version_uploaded",
+                resource_type="dataset_version", resource_id=version.id,
+                project_id=dataset.project_id,
+                message=(
+                    f'Dataset "{dataset.name}" version {version_number} '
+                    f"uploaded ({inserted_count} test cases)"
+                ),
+                details={
+                    "dataset_id": str(dataset_id),
+                    "version_number": version_number,
+                    "test_case_count": inserted_count,
+                    "source_format": source_format,
+                },
+            )
 
             # 11. Commit complete transaction
 

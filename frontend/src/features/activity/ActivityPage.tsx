@@ -11,7 +11,7 @@ import { Input, Select } from '@/components/ui/form'
 import { useActivity } from '@/hooks/queries'
 import { fmtDateTime, titleCase } from '@/utils/format'
 
-const TYPES = ['dataset', 'model', 'experiment', 'worker', 'evaluation', 'request', 'regression']
+const TYPES = ['project', 'dataset', 'model', 'experiment', 'job', 'worker', 'auth', 'evaluation', 'request', 'regression']
 export default function ActivityPage() {
   const act = useActivity()
   const [q, setQ] = useState(''), [type, setType] = useState('all'), [sev, setSev] = useState('all'), [open, setOpen] = useState<string>(), [n, setN] = useState(25)

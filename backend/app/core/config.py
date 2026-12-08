@@ -1,10 +1,11 @@
 
 from functools import lru_cache
+from typing import Literal
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -33,6 +34,27 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://127.0.0.1:5173"
     ]
+
+    # Durable job queue configuration
+    JOB_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
+    JOB_LEASE_SECONDS: int = Field(default=60, ge=5, le=3600)
+    JOB_RETRY_BASE_SECONDS: float = Field(default=5.0, gt=0, le=3600)
+    JOB_RETRY_MAX_SECONDS: float = Field(default=300.0, gt=0, le=86400)
+
+    # Background worker pool configuration
+    WORKER_CONCURRENCY: int = Field(default=4, ge=1, le=64)
+    WORKER_POLL_INTERVAL_SECONDS: float = Field(default=1.0, gt=0, le=60)
+    WORKER_SHUTDOWN_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=3600)
+    WORKER_ID: str | None = Field(default=None, max_length=100)
+
+    # Authentication (API keys). Disable only for local development.
+    AUTH_ENABLED: bool = True
+
+    # Scoring configuration
+    EMBEDDING_PROVIDER: Literal["ollama", "gemini"] = "ollama"
+    EMBEDDING_MODEL: str = "nomic-embed-text"
+    EMBEDDING_TIMEOUT_SECONDS: int = Field(default=30, ge=1, le=600)
+    JUDGE_MAX_TOKENS: int = Field(default=512, ge=16, le=8192)
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
