@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     WORKER_SHUTDOWN_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=3600)
     WORKER_ID: str | None = Field(default=None, max_length=100)
 
+    # Authentication (API keys). Disable only for local development.
+    AUTH_ENABLED: bool = True
+
     # Scoring configuration
     EMBEDDING_PROVIDER: Literal["ollama", "gemini"] = "ollama"
     EMBEDDING_MODEL: str = "nomic-embed-text"

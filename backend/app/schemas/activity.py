@@ -18,6 +18,7 @@ class ActivityEventType(StrEnum):
     EXPERIMENT = "experiment"
     JOB = "job"
     WORKER = "worker"
+    AUTH = "auth"
 
 
 class ActivitySeverity(StrEnum):

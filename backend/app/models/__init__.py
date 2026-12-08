@@ -10,6 +10,7 @@ from app.models.evaluation_result import EvaluationResult
 from app.models.evaluation_score import EvaluationScore
 from app.models.activity_event import ActivityEvent
 from app.models.quality import ProjectBaseline, QualityGate
+from app.models.api_key import ApiKey
 
 __all__ = [
     "Project",
@@ -25,4 +26,5 @@ __all__ = [
     "ActivityEvent",
     "ProjectBaseline",
     "QualityGate",
+    "ApiKey",
 ]

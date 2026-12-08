@@ -24,5 +24,5 @@ export interface Paginated<T> { items: T[]; total: number; page: number; pageSiz
 export interface ModelStats { modelId: ID; n: number; correctness: number; relevance: number; completeness: number; semantic: number; faithfulness?: number; passRate: number; avgLatencyMs: number; p95LatencyMs: number; tokens: number; costUsd: number; errorRate: number }
 export interface ExperimentSummary { responses: number; correctness: number; passRate: number; avgLatencyMs: number; tokens: number; costUsd: number; errorRate: number; byModel: ModelStats[] }
 export interface ExperimentSettings { concurrency: number; maxRetries: number; timeoutSec: number; judgeModelId?: ID; budgetUsd?: number }
-export interface ActivityEvent { id: ID; timestamp: string; type: 'project' | 'dataset' | 'model' | 'experiment' | 'job' | 'worker' | 'evaluation' | 'request' | 'regression'; severity: Severity; resource: string; description: string; details?: Record<string, unknown> }
+export interface ActivityEvent { id: ID; timestamp: string; type: 'project' | 'dataset' | 'model' | 'experiment' | 'job' | 'worker' | 'auth' | 'evaluation' | 'request' | 'regression'; severity: Severity; resource: string; description: string; details?: Record<string, unknown> }
 export interface LogLine { ts: string; level: 'INFO' | 'WARN' | 'ERROR'; message: string }

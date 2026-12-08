@@ -43,6 +43,16 @@ describe('route smoke tests (real backend mode)', () => {
     expect(screen.getByText(/gate-check\?strict=true/)).toBeInTheDocument()
   })
 
+  it('settings lets you save and test an API key', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    renderAt('/settings')
+    const input = await screen.findByLabelText('New API key')
+    fireEvent.change(input, { target: { value: 'eg_valid' } })
+    fireEvent.click(screen.getByText('Save key'))
+    await waitFor(() => expect(screen.getByText(/write · project/)).toBeInTheDocument())
+    expect(localStorage.getItem('evalguard.apiKey')).toBe('eg_valid')
+  })
+
   it('shows the real activity feed without a preview label', async () => {
     renderAt('/activity')
     await waitFor(() => expect(screen.getByText('Worker lease expired; job requeued')).toBeInTheDocument())

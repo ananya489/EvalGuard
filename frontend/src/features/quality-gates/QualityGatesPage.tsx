@@ -21,7 +21,8 @@ import { api } from '@/services/api'
 import { useUi } from '@/stores/ui'
 import type { GateMetric, QualityGate } from '@/types'
 
-const YAML = `# Needs EVALGUARD_URL (repository variable) and a completed EXPERIMENT_ID.
+const YAML = `# Needs EVALGUARD_URL (variable), EVALGUARD_API_KEY (secret: a read key for the project)
+# and a completed EXPERIMENT_ID.
 name: evalguard-quality-gate
 on: [pull_request]
 jobs:
@@ -33,6 +34,7 @@ jobs:
       - name: Enforce quality gates
         run: |
           curl --fail-with-body -X POST \\
+            -H "Authorization: Bearer $EVALGUARD_API_KEY" \\
             "$EVALGUARD_URL/api/v1/experiments/$EXPERIMENT_ID/gate-check?strict=true"`
 function GateDialog({ open, onOpenChange, gate, projectId, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; gate?: QualityGate; projectId: string; onSubmit: (g: Omit<QualityGate, 'id'>) => void }) {
   const projects = useProjects().data ?? []
