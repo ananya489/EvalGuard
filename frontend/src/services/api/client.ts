@@ -1,12 +1,48 @@
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
 export const USE_MOCK_API: boolean = import.meta.env.VITE_USE_MOCK_API !== 'false'
+
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
+  code?: string
+  constructor(status: number, message: string, code?: string) { super(message); this.status = status; this.code = code }
 }
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init.headers } })
-  if (!res.ok) throw new ApiError(res.status, (await res.text()) || res.statusText)
+
+/**
+ * Turn a backend error body into a readable message. Handles the app's
+ * `{error: {code, message, details}}` envelope and FastAPI's `{detail}`.
+ */
+export function parseErrorBody(status: number, text: string, fallback: string): ApiError {
+  try {
+    const body = JSON.parse(text) as { error?: { code?: string; message?: string; details?: { field?: string; message?: string }[] }; detail?: unknown }
+    if (body.error?.message) {
+      const first = body.error.details?.[0]
+      const field = first?.field ? first.field.replace(/^body\./, '') : undefined
+      const message = first?.message ? `${body.error.message}: ${field ? `${field} – ` : ''}${first.message}` : body.error.message
+      return new ApiError(status, message, body.error.code)
+    }
+    if (typeof body.detail === 'string') return new ApiError(status, body.detail)
+  } catch { /* not JSON */ }
+  return new ApiError(status, text || fallback)
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, init)
+  } catch {
+    throw new ApiError(0, `Cannot reach the EvalGuard API at ${API_BASE_URL}. Is the backend running?`)
+  }
+  if (!res.ok) throw parseErrorBody(res.status, await res.text(), res.statusText)
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }
+
+export function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return send<T>(path, { ...init, headers: { 'Content-Type': 'application/json', ...init.headers } })
+}
+
+/** Multipart upload; the browser sets the Content-Type boundary itself. */
+export function upload<T>(path: string, form: FormData): Promise<T> {
+  return send<T>(path, { method: 'POST', body: form })
+}
+
 export const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })

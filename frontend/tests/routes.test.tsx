@@ -23,6 +23,6 @@ describe('route smoke tests', () => {
       const real = err.mock.calls.filter((c) => !String(c[0]).includes('not wrapped in act'))
       err.mockRestore()
       expect(real).toEqual([])
-    })
+    }, 30000) // lazy routes compile on first render
   }
 })
