@@ -145,6 +145,13 @@ class Experiment(Base):
         nullable=True,
     )
 
+    # Lineage: the experiment this one was rerun from (Module 11).
+    parent_experiment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("experiments.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     # Snapshot of the LLM judge used by the llm_judge metric.
     judge_llm_model_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("llm_models.id", ondelete="RESTRICT"),

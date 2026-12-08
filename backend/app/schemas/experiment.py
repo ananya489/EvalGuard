@@ -217,6 +217,8 @@ class ExperimentResponse(BaseModel):
     started_at: datetime | None
     completed_at: datetime | None
 
+    parent_experiment_id: uuid.UUID | None = None
+
     judge_llm_model_id: uuid.UUID | None = None
     judge_provider: LLMProvider | None = None
     judge_model_identifier: str | None = None

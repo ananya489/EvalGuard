@@ -1,8 +1,8 @@
 import type { Api, NewExperimentInput, NewModelInput } from './types'
 import { ApiError, json, request as r, upload } from './client'
 import {
-  BACKEND_PROVIDERS, casesToJsonFile, jobLogLine, mapDataset, mapExperiment, mapModel, mapProject, mapResult, mapTestCase, mapVersion, toBackendMetrics,
-  type DatasetDto, type ExperimentDto, type JobDto, type ModelDto, type Page, type ProgressDto, type ProjectDto, type ResultDto, type SummaryDto, type TestCaseDto, type VersionDto, type VersionRef,
+  BACKEND_PROVIDERS, activityLogLine, casesToJsonFile, jobLogLine, mapActivity, mapDataset, mapExperiment, mapModel, mapProject, mapResult, mapTestCase, mapVersion, toBackendMetrics,
+  type ActivityDto, type DatasetDto, type ExperimentDto, type JobDto, type ModelDto, type Page, type ProgressDto, type ProjectDto, type ResultDto, type SummaryDto, type TestCaseDto, type VersionDto, type VersionRef,
 } from './backend'
 import { mockApi } from '../mock/mockApi'
 import type { Experiment, ModelConfig, Project, TestCase } from '@/types'
@@ -154,7 +154,12 @@ export const httpApi: Api = {
       return loadExperiment(id)
     },
     cancel: async (id) => { await r(`/experiments/${id}/cancel`, json('POST')); return loadExperiment(id) },
-    retry: () => Promise.reject(notYet('Retrying an experiment', 'a later module')),
+    // Retry = rerun: a new linked experiment with the same configuration, submitted straight away.
+    retry: async (id) => {
+      const rerun = await r<ExperimentDto>(`/experiments/${id}/rerun`, json('POST'))
+      await r(`/experiments/${rerun.id}/submit`, json('POST'))
+      return loadExperiment(rerun.id)
+    },
     remove: (id) => r(`/experiments/${id}`, json('DELETE')),
     results: async (id) => {
       const detail = await r<ExperimentDto>(`/experiments/${id}`)
@@ -169,14 +174,20 @@ export const httpApi: Api = {
     logs: async (id) => {
       const detail = await r<ExperimentDto>(`/experiments/${id}`)
       const names = new Map((detail.models ?? []).map((m) => [m.id, m.model_name]))
-      const jobs = await getAll<JobDto>(`/experiments/${id}/jobs`)
-      return jobs.map((j) => jobLogLine(j, names.get(j.experiment_model_id) ?? 'model')).sort((a, b) => a.ts.localeCompare(b.ts))
+      const [jobs, events] = await Promise.all([getAll<JobDto>(`/experiments/${id}/jobs`), getAll<ActivityDto>(`/experiments/${id}/activity`)])
+      return [...events.map(activityLogLine), ...jobs.map((j) => jobLogLine(j, names.get(j.experiment_model_id) ?? 'model'))].sort((a, b) => a.ts.localeCompare(b.ts))
     },
   },
-  // Preview features: the backend gains these in Modules 11–12.
+  // Preview features: the backend gains these in Module 12.
   regressions: mockApi.regressions,
   qualityGates: mockApi.qualityGates,
-  activity: mockApi.activity,
+  // Newest 200 events; the activity page filters client-side.
+  activity: {
+    list: async () => {
+      const pages = await Promise.all([0, 100].map((offset) => r<Page<ActivityDto>>(`/activity?limit=100&offset=${offset}`)))
+      return pages.flatMap((p) => p.items).map(mapActivity)
+    },
+  },
 }
 
 /** Raw backend reads used by the real-mode live monitor. */

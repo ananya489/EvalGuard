@@ -42,6 +42,7 @@ from app.repositories.evaluation_score_repository import (
     EvaluationScoreRepository,
 )
 from app.repositories.experiment_repository import ExperimentRepository
+from app.services.activity import record_event
 from app.schemas.evaluation_job import ClaimedJob, RecoveryResult
 
 
@@ -116,7 +117,7 @@ class JobQueueService:
 
         try:
 
-            self.db.execute(
+            started = self.db.execute(
                 update(Experiment)
                 .where(
                     Experiment.id.in_(experiment_ids),
@@ -130,8 +131,17 @@ class JobQueueService:
                     ),
                     updated_at=func.now(),
                 )
+                .returning(Experiment.id, Experiment.project_id, Experiment.name)
                 .execution_options(synchronize_session="fetch")
-            )
+            ).all()
+
+            for row in started:
+                record_event(
+                    self.db, event_type="experiment", action="started",
+                    resource_type="experiment", resource_id=row.id,
+                    project_id=row.project_id, experiment_id=row.id,
+                    message=f'Experiment "{row.name}" started running',
+                )
 
             self.db.commit()
 
@@ -231,6 +241,12 @@ class JobQueueService:
             else:
                 job.status = JobStatus.FAILED.value
                 job.completed_at = func.now()
+                self._job_event(
+                    experiment, job, "failed",
+                    f"Job failed after {job.attempt_count} attempt(s): "
+                    f"{job.last_error_code}",
+                    severity="error",
+                )
 
             result = JobStatus(job.status)
 
@@ -297,10 +313,20 @@ class JobQueueService:
                     if job.attempt_count < job.max_attempts:
                         self._requeue_with_backoff(job)
                         requeued += 1
+                        action, severity = "lease_expired_requeued", "warning"
                     else:
                         job.status = JobStatus.FAILED.value
                         job.completed_at = func.now()
                         failed += 1
+                        action, severity = "lease_expired_failed", "error"
+
+                    if experiment is not None:
+                        self._job_event(
+                            experiment, job, action,
+                            "Worker lease expired; job "
+                            + ("requeued" if severity == "warning" else "failed"),
+                            severity=severity, event_type="worker",
+                        )
 
                 self.db.flush()
 
@@ -405,7 +431,44 @@ class JobQueueService:
             experiment.status = ExperimentStatus.COMPLETED.value
             experiment.completed_at = now
 
+            counts = self.jobs.count_by_status(experiment.id)
+
+            record_event(
+                self.db, event_type="experiment", action="completed",
+                severity="warning" if counts.get("failed") else "info",
+                resource_type="experiment", resource_id=experiment.id,
+                project_id=experiment.project_id, experiment_id=experiment.id,
+                message=(
+                    f'Experiment "{experiment.name}" completed: '
+                    f'{counts.get("succeeded", 0)} succeeded, '
+                    f'{counts.get("failed", 0)} failed'
+                ),
+                details={"jobs": counts},
+            )
+
         self.db.flush()
+
+    def _job_event(
+        self,
+        experiment: Experiment,
+        job: EvaluationJob,
+        action: str,
+        message: str,
+        severity: str,
+        event_type: str = "job",
+    ) -> None:
+
+        record_event(
+            self.db, event_type=event_type, action=action, severity=severity,
+            resource_type="job", resource_id=job.id,
+            project_id=experiment.project_id, experiment_id=experiment.id,
+            message=message,
+            details={
+                "attempt_count": job.attempt_count,
+                "max_attempts": job.max_attempts,
+                "error_code": job.last_error_code,
+            },
+        )
 
     @staticmethod
     def _validate_worker_id(worker_id: str) -> str:

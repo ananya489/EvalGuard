@@ -2,7 +2,7 @@
  * Backend (FastAPI) data shapes and pure mappers to the frontend domain types.
  * Mapping happens here so backend contracts never change to fit the UI.
  */
-import type { Dataset, DatasetVersion, EvaluationResult, Experiment, ExperimentStatus, ExperimentSummary, LogLine, MetricScore, ModelConfig, ModelStats, Project, Provider, TestCase } from '@/types'
+import type { ActivityEvent, Dataset, DatasetVersion, EvaluationResult, Experiment, ExperimentStatus, ExperimentSummary, LogLine, MetricScore, ModelConfig, ModelStats, Project, Provider, TestCase } from '@/types'
 
 // Backend DTOs
 
@@ -23,6 +23,8 @@ export interface ResultDto { job_id: string; job_status: JobDto['status']; attem
 export interface MetricSummaryDto { metric: BackendMetric; mean: number | null; min: number | null; max: number | null; scored: number; errors: number }
 export interface AggregateDto { jobs: { total: number; queued: number; running: number; succeeded: number; failed: number; cancelled: number }; results: number; metrics: MetricSummaryDto[]; latency: { mean_ms: number | null; p50_ms: number | null; p95_ms: number | null }; tokens: { input_total: number | null; output_total: number | null }; cost: { total_usd: string | null } }
 export interface SummaryDto { experiment_id: string; is_final: boolean; primary_metric: BackendMetric; overall: AggregateDto; models: (AggregateDto & { experiment_model_id: string; rank: number | null })[] }
+
+export interface ActivityDto { id: string; occurred_at: string; event_type: 'project' | 'dataset' | 'model' | 'experiment' | 'job' | 'worker'; action: string; severity: 'info' | 'warning' | 'error'; resource_type: string; resource_id: string; project_id: string | null; experiment_id: string | null; message: string; details: Record<string, unknown> | null }
 
 export type BackendProvider = 'gemini' | 'groq' | 'ollama'
 export const BACKEND_PROVIDERS: readonly Provider[] = ['gemini', 'groq', 'ollama']
@@ -145,3 +147,15 @@ export function jobLogLine(j: JobDto, modelName: string): LogLine {
   const error = j.last_error_code ? ` – ${j.last_error_code}` : ''
   return { ts: j.completed_at ?? j.updated_at, level, message: `Job ${j.id.slice(0, 8)} · ${modelName} · ${j.status} (attempt ${j.attempt_count}/${j.max_attempts})${error}` }
 }
+
+export function mapActivity(a: ActivityDto): ActivityEvent {
+  return {
+    id: a.id, timestamp: a.occurred_at, type: a.event_type, severity: a.severity,
+    resource: `${a.resource_type}:${a.resource_id.slice(0, 8)}`, description: a.message,
+    details: { action: a.action, resource_id: a.resource_id, project_id: a.project_id, experiment_id: a.experiment_id, ...(a.details ?? {}) },
+  }
+}
+
+const LOG_LEVEL: Record<ActivityDto['severity'], LogLine['level']> = { info: 'INFO', warning: 'WARN', error: 'ERROR' }
+
+export const activityLogLine = (a: ActivityDto): LogLine => ({ ts: a.occurred_at, level: LOG_LEVEL[a.severity], message: a.message })

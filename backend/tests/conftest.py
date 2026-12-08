@@ -254,6 +254,7 @@ from sqlalchemy.orm import Session
 from app.models.evaluation_job import EvaluationJob
 from app.models.evaluation_result import EvaluationResult
 from app.models.evaluation_score import EvaluationScore
+from app.models.activity_event import ActivityEvent
 from app.models.experiment import Experiment
 
 
@@ -375,6 +376,13 @@ def committed_experiment(test_engine):
             )
             db.execute(delete(Project).where(Project.id == project_id))
             db.execute(delete(LLMModel).where(LLMModel.id == model_id))
+            # Activity events have no foreign keys, so remove them explicitly.
+            db.execute(
+                delete(ActivityEvent).where(
+                    (ActivityEvent.project_id == project_id)
+                    | (ActivityEvent.resource_id == model_id)
+                )
+            )
             db.commit()
 
 
