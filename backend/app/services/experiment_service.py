@@ -14,6 +14,10 @@ from app.constants.experiment import (
     can_transition,
 )
 
+from app.constants.job import JobStatus
+
+from app.core.config import settings
+
 from app.models.experiment import Experiment
 from app.models.experiment_model import ExperimentModel
 from app.models.project import Project
@@ -27,6 +31,16 @@ from app.repositories.experiment_repository import (
 
 from app.repositories.experiment_model_repository import (
     ExperimentModelRepository,
+)
+
+from app.repositories.evaluation_job_repository import (
+    EvaluationJobRepository,
+)
+
+from app.schemas.evaluation_job import (
+    EvaluationJobListResponse,
+    EvaluationJobResponse,
+    ExperimentProgressResponse,
 )
 
 from app.schemas.experiment import (
@@ -46,6 +60,7 @@ class ExperimentService:
         self.db = db
         self.repository = ExperimentRepository(db)
         self.model_repository = ExperimentModelRepository(db)
+        self.job_repository = EvaluationJobRepository(db)
 
     def create_experiment(
         self,
@@ -292,6 +307,12 @@ class ExperimentService:
         self,
         experiment_id: uuid.UUID,
     ) -> ExperimentDetailResponse:
+        """Cancel a draft, queued or running experiment.
+
+        Active jobs are cancelled in the same transaction and their leases
+        revoked, so workers still holding them can no longer report.
+        Cancelling an already cancelled experiment is a no-op.
+        """
 
         try:
 
@@ -313,15 +334,17 @@ class ExperimentService:
 
                 return response
 
-            if (
-                current_status != ExperimentStatus.DRAFT
-                or not can_transition(
-                    current_status,
-                    ExperimentStatus.CANCELLED,
-                )
+            if not can_transition(
+                current_status,
+                ExperimentStatus.CANCELLED,
             ):
                 raise ConflictError(
-                    "Only draft experiments can currently be cancelled"
+                    "Finished experiments cannot be cancelled"
+                )
+
+            if current_status != ExperimentStatus.DRAFT:
+                self.job_repository.cancel_active_for_experiment(
+                    experiment.id
                 )
 
             experiment.status = ExperimentStatus.CANCELLED.value
@@ -342,6 +365,127 @@ class ExperimentService:
         except Exception:
             self.db.rollback()
             raise
+
+    def submit_experiment(
+        self,
+        experiment_id: uuid.UUID,
+    ) -> ExperimentDetailResponse:
+        """Atomically enqueue one job per (model snapshot, test case).
+
+        Either every job is created and the experiment becomes queued, or
+        nothing changes.
+        """
+
+        try:
+
+            experiment = self._get_locked_experiment(
+                experiment_id
+            )
+
+            current_status = ExperimentStatus(
+                experiment.status
+            )
+
+            if current_status != ExperimentStatus.DRAFT:
+                raise ConflictError(
+                    "Only draft experiments can be submitted"
+                )
+
+            created = self.job_repository.create_for_experiment(
+                experiment_id=experiment.id,
+                dataset_version_id=experiment.dataset_version_id,
+                max_attempts=settings.JOB_MAX_ATTEMPTS,
+            )
+
+            if created != experiment.total_tasks:
+                raise ConflictError(
+                    "Experiment workload does not match its "
+                    "dataset version and model snapshots"
+                )
+
+            experiment.status = ExperimentStatus.QUEUED.value
+
+            self.db.flush()
+            self.db.refresh(experiment)
+
+            response = self._build_detail_response(experiment)
+
+            self.db.commit()
+
+            return response
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def get_progress(
+        self,
+        experiment_id: uuid.UUID,
+    ) -> ExperimentProgressResponse:
+
+        experiment = self.get_experiment(experiment_id)
+
+        counts = self.job_repository.count_by_status(
+            experiment.id
+        )
+
+        total = sum(counts.values())
+
+        finished = sum(
+            counts.get(status.value, 0)
+            for status in (
+                JobStatus.SUCCEEDED,
+                JobStatus.FAILED,
+                JobStatus.CANCELLED,
+            )
+        )
+
+        return ExperimentProgressResponse(
+            experiment_id=experiment.id,
+            experiment_status=experiment.status,
+            total_jobs=total,
+            queued=counts.get(JobStatus.QUEUED.value, 0),
+            running=counts.get(JobStatus.RUNNING.value, 0),
+            succeeded=counts.get(JobStatus.SUCCEEDED.value, 0),
+            failed=counts.get(JobStatus.FAILED.value, 0),
+            cancelled=counts.get(JobStatus.CANCELLED.value, 0),
+            finished=finished,
+            progress_percent=(
+                round(finished * 100 / total, 2) if total else 0.0
+            ),
+        )
+
+    def list_jobs(
+        self,
+        experiment_id: uuid.UUID,
+        limit: int = 10,
+        offset: int = 0,
+        status: JobStatus | None = None,
+    ) -> EvaluationJobListResponse:
+
+        experiment = self.get_experiment(experiment_id)
+
+        jobs = self.job_repository.list(
+            experiment_id=experiment.id,
+            limit=limit,
+            offset=offset,
+            status=status,
+        )
+
+        total = self.job_repository.count(
+            experiment_id=experiment.id,
+            status=status,
+        )
+
+        return EvaluationJobListResponse(
+            items=[
+                EvaluationJobResponse.model_validate(job)
+                for job in jobs
+            ],
+            total=total,
+            limit=limit,
+            offset=offset,
+        )
 
     def _get_locked_experiment(
         self,

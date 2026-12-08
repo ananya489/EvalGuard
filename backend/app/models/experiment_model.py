@@ -31,6 +31,12 @@ class ExperimentModel(Base):
             "llm_model_id",
             name="uq_experiment_llm_model",
         ),
+        # Target of the evaluation_jobs composite foreign key.
+        UniqueConstraint(
+            "id",
+            "experiment_id",
+            name="uq_experiment_model_id_experiment",
+        ),
         CheckConstraint(
             "provider IN ('gemini', 'groq', 'ollama')",
             name="ck_experiment_model_provider",

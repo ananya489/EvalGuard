@@ -5,9 +5,15 @@ from app.models.test_case import TestCase
 from app.models.llm_model import LLMModel
 from app.models.experiment import Experiment
 from app.models.experiment_model import ExperimentModel
+from app.models.evaluation_job import EvaluationJob
+
 __all__ = [
     "Project",
     "Dataset",
     "DatasetVersion",
     "TestCase",
+    "LLMModel",
+    "Experiment",
+    "ExperimentModel",
+    "EvaluationJob",
 ]

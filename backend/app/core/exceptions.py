@@ -45,6 +45,21 @@ class ConflictError(AppException):
         )
 
 
+class JobLeaseLostError(AppException):
+    """The caller no longer holds the lease for this job attempt.
+
+    Raised when a lease token is stale: the job was recovered after its
+    lease expired, cancelled, or already reported by this worker.
+    """
+
+    def __init__(self, message: str = "Job lease is no longer held"):
+        super().__init__(
+            message=message,
+            status_code=409,
+            code="JOB_LEASE_LOST",
+        )
+
+
 class DatasetParsingError(AppException):
 
     def __init__(self, message: str):

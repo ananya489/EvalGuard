@@ -16,6 +16,8 @@ from app.db.session import get_db
 
 from app.constants.experiment import ExperimentStatus
 
+from app.constants.job import JobStatus
+
 from app.services.experiment_service import ExperimentService
 
 from app.schemas.experiment import (
@@ -23,6 +25,11 @@ from app.schemas.experiment import (
     ExperimentUpdate,
     ExperimentDetailResponse,
     ExperimentListResponse,
+)
+
+from app.schemas.evaluation_job import (
+    EvaluationJobListResponse,
+    ExperimentProgressResponse,
 )
 
 
@@ -136,4 +143,52 @@ def cancel_experiment(
 
     return service.cancel_experiment(
         experiment_id
+    )
+
+
+@router.post(
+    "/experiments/{experiment_id}/submit",
+    response_model=ExperimentDetailResponse,
+)
+def submit_experiment(
+    experiment_id: uuid.UUID,
+    service: ExperimentServiceDep,
+):
+
+    return service.submit_experiment(
+        experiment_id
+    )
+
+
+@router.get(
+    "/experiments/{experiment_id}/progress",
+    response_model=ExperimentProgressResponse,
+)
+def get_experiment_progress(
+    experiment_id: uuid.UUID,
+    service: ExperimentServiceDep,
+):
+
+    return service.get_progress(
+        experiment_id
+    )
+
+
+@router.get(
+    "/experiments/{experiment_id}/jobs",
+    response_model=EvaluationJobListResponse,
+)
+def list_experiment_jobs(
+    experiment_id: uuid.UUID,
+    service: ExperimentServiceDep,
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    status: JobStatus | None = None,
+):
+
+    return service.list_jobs(
+        experiment_id=experiment_id,
+        limit=limit,
+        offset=offset,
+        status=status,
     )
