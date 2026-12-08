@@ -6,6 +6,7 @@ from app.models.llm_model import LLMModel
 from app.models.experiment import Experiment
 from app.models.experiment_model import ExperimentModel
 from app.models.evaluation_job import EvaluationJob
+from app.models.evaluation_result import EvaluationResult
 
 __all__ = [
     "Project",
@@ -16,4 +17,5 @@ __all__ = [
     "Experiment",
     "ExperimentModel",
     "EvaluationJob",
+    "EvaluationResult",
 ]

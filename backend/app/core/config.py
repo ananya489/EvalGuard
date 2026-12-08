@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     JOB_RETRY_BASE_SECONDS: float = Field(default=5.0, gt=0, le=3600)
     JOB_RETRY_MAX_SECONDS: float = Field(default=300.0, gt=0, le=86400)
 
+    # Background worker pool configuration
+    WORKER_CONCURRENCY: int = Field(default=4, ge=1, le=64)
+    WORKER_POLL_INTERVAL_SECONDS: float = Field(default=1.0, gt=0, le=60)
+    WORKER_SHUTDOWN_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=3600)
+    WORKER_ID: str | None = Field(default=None, max_length=100)
+
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",

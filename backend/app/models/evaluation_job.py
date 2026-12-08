@@ -56,6 +56,14 @@ class EvaluationJob(Base):
             "test_case_id",
             name="uq_evaluation_job_identity",
         ),
+        # Target of the evaluation_results composite foreign key.
+        UniqueConstraint(
+            "id",
+            "experiment_id",
+            "experiment_model_id",
+            "test_case_id",
+            name="uq_evaluation_job_result_target",
+        ),
         CheckConstraint(
             "status IN ('queued', 'running', 'succeeded', "
             "'failed', 'cancelled')",

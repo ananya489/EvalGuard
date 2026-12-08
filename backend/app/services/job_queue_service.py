@@ -28,10 +28,14 @@ from app.constants.job import (
 )
 from app.core.config import Settings, settings as default_settings
 from app.core.exceptions import JobLeaseLostError, ResourceNotFoundError
+from app.llm.types import LLMResponse
 from app.models.evaluation_job import EvaluationJob
 from app.models.experiment import Experiment
 from app.repositories.evaluation_job_repository import (
     EvaluationJobRepository,
+)
+from app.repositories.evaluation_result_repository import (
+    EvaluationResultRepository,
 )
 from app.repositories.experiment_repository import ExperimentRepository
 from app.schemas.evaluation_job import ClaimedJob, RecoveryResult
@@ -55,6 +59,7 @@ class JobQueueService:
         self.rng = rng or random.Random()
         self.jobs = EvaluationJobRepository(db)
         self.experiments = ExperimentRepository(db)
+        self.results = EvaluationResultRepository(db)
 
     # Claiming
 
@@ -161,11 +166,20 @@ class JobQueueService:
         self,
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
+        result: LLMResponse | None = None,
     ) -> None:
+        """Mark the job succeeded, storing ``result`` in the same transaction.
+
+        The result is only written while the caller still holds the lease,
+        so a stale worker can never overwrite a newer attempt's output.
+        """
 
         try:
 
             experiment, job = self._lock_held_job(job_id, lease_token)
+
+            if result is not None:
+                self.results.upsert_for_job(job, result)
 
             job.status = JobStatus.SUCCEEDED.value
             job.completed_at = func.now()

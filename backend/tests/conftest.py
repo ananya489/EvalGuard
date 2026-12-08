@@ -241,3 +241,141 @@ def queued_experiment(db_session, created_experiment):
     return ExperimentService(db_session).submit_experiment(
         created_experiment.id
     )
+
+
+# Committed-data fixtures for tests that need independent sessions
+# (concurrency and worker tests). Data is deleted after each test.
+
+from decimal import Decimal
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.models.evaluation_job import EvaluationJob
+from app.models.evaluation_result import EvaluationResult
+from app.models.experiment import Experiment
+
+
+CASE_COUNT = 20
+
+
+def committed_session(engine):
+
+    return Session(engine, expire_on_commit=False)
+
+
+@pytest.fixture
+def committed_experiment(test_engine):
+    """Commit a draft experiment with CASE_COUNT cases and one model."""
+
+    with committed_session(test_engine) as db:
+
+        project = Project(name=f"Queue Concurrency {uuid4().hex[:8]}")
+        db.add(project)
+        db.flush()
+
+        dataset = Dataset(project_id=project.id, name="Queue Dataset")
+        db.add(dataset)
+        db.flush()
+
+        version = DatasetVersion(
+            dataset_id=dataset.id,
+            version_number=1,
+            source_format="json",
+            checksum="c" * 64,
+            test_case_count=CASE_COUNT,
+        )
+        db.add(version)
+        db.flush()
+
+        db.add_all([
+            DatasetCase(
+                dataset_version_id=version.id,
+                input=f"Question {position}",
+                expected_output=f"Answer {position}",
+                position=position,
+            )
+            for position in range(1, CASE_COUNT + 1)
+        ])
+
+        model = LLMModel(
+            name="Concurrency Model",
+            provider="ollama",
+            model_identifier=f"test-{uuid4().hex}",
+            input_cost_per_million=Decimal("1"),
+            output_cost_per_million=Decimal("2"),
+            is_active=True,
+        )
+        db.add(model)
+        db.commit()
+
+        project_id = project.id
+        model_id = model.id
+
+        experiment = ExperimentService(db).create_experiment(
+            project_id=project_id,
+            data=ExperimentCreate(
+                name="Concurrency Experiment",
+                dataset_version_id=version.id,
+                models=[{"llm_model_id": model_id}],
+                metrics=["exact_match"],
+            ),
+        )
+
+    try:
+        yield experiment.id
+
+    finally:
+
+        with committed_session(test_engine) as db:
+
+            experiment_ids = select(Experiment.id).where(
+                Experiment.project_id == project_id
+            )
+            dataset_ids = select(Dataset.id).where(
+                Dataset.project_id == project_id
+            )
+            version_ids = select(DatasetVersion.id).where(
+                DatasetVersion.dataset_id.in_(dataset_ids)
+            )
+
+            db.execute(
+                delete(EvaluationResult).where(
+                    EvaluationResult.experiment_id.in_(experiment_ids)
+                )
+            )
+            db.execute(
+                delete(EvaluationJob).where(
+                    EvaluationJob.experiment_id.in_(experiment_ids)
+                )
+            )
+            db.execute(
+                delete(Experiment).where(
+                    Experiment.project_id == project_id
+                )
+            )
+            db.execute(
+                delete(DatasetCase).where(
+                    DatasetCase.dataset_version_id.in_(version_ids)
+                )
+            )
+            db.execute(
+                delete(DatasetVersion).where(
+                    DatasetVersion.dataset_id.in_(dataset_ids)
+                )
+            )
+            db.execute(
+                delete(Dataset).where(Dataset.project_id == project_id)
+            )
+            db.execute(delete(Project).where(Project.id == project_id))
+            db.execute(delete(LLMModel).where(LLMModel.id == model_id))
+            db.commit()
+
+
+@pytest.fixture
+def submitted_experiment(test_engine, committed_experiment):
+
+    with committed_session(test_engine) as db:
+        ExperimentService(db).submit_experiment(committed_experiment)
+
+    return committed_experiment
