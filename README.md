@@ -24,9 +24,9 @@
 
 EvalGuard is an independently developed LLM evaluation platform for reproducible model benchmarking, automated response scoring, experiment comparison and regression testing. It is designed to help AI engineers evaluate changes to models, prompts and configurations before releasing them into production.
 
-The project combines a modular backend, persistent relational storage and an interactive analytics interface, with an extensible evaluation engine and reliable background execution as its next major milestones.
+The project combines a modular backend, persistent relational storage, an interactive analytics interface, an extensible evaluation engine and reliable background execution through a durable PostgreSQL job queue.
 
-> **Development status:** Project, dataset, model registry and experiment management APIs are implemented (Modules 0–5), and a durable PostgreSQL job queue (Module 6) lets experiments be submitted, tracked and cancelled. A background worker process (Module 7) executes jobs against the configured models and scores each response (exact match, token F1, semantic similarity, LLM judge). Per-experiment results, model comparison summaries and CSV export are available through the API (Module 9). The frontend runs on simulated data by default and can be switched to the real API (Module 10). Background execution, scoring, result analytics and regression gates are planned capabilities, not completed features.
+> **Status:** All 16 planned V1 modules (0–15) are implemented: versioned datasets, a multi-provider model registry, experiments with configuration snapshots, a durable PostgreSQL job queue with a background worker pool, four scoring methods, analytics, baselines and quality gates, API-key access control, Docker Compose deployment and GitHub Actions CI. There is no performance benchmark or production user base yet; see the limitations below.
 
 ## Problem Statement
 
@@ -57,12 +57,23 @@ The project combines a modular backend, persistent relational storage and an int
 - Structured request validation, centralized exception handling and application logging.
 - Database health and readiness checks.
 - Automated backend testing against a separate PostgreSQL test database.
-- React and TypeScript dashboard prototype with simulated evaluation data and light/dark themes.
+- React and TypeScript dashboard connected to the API (live mode), with a simulated-data mode for demos and light/dark themes.
 
-### Planned capabilities
+### Known limitations
+
+- Runs on a single host with Docker Compose; there is no Kubernetes or auto-scaling by design.
+- HTTPS is not built in; put a TLS-terminating reverse proxy in front for any non-local access.
+- Access control uses API keys (admin, write, read); there are no individual user accounts.
+- No metrics dashboards or distributed tracing yet (request ids and structured logs are available).
+
+### Future work (V2 candidates)
 
 | Capability | Purpose |
 | --- | --- |
+| Langfuse tracing | Trace individual model calls and prompts |
+| MLflow tracking | Track experiments alongside other ML work |
+| Ragas metrics | RAG-specific metrics such as faithfulness to retrieved context |
+| Prompt versioning | Compare prompt variants as first-class experiment inputs |
 
 ## System Architecture
 
@@ -129,7 +140,27 @@ cd EvalGuard
 
 ### Backend
 
-From the `backend/` directory, configure the database connection using the project's environment settings, install the Python dependencies defined by the backend, start the PostgreSQL service and apply the Alembic migrations. Use the existing backend configuration to launch the FastAPI application.
+Requires Python 3.11 and Docker. From the repository root:
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scriptsctivate              # Windows (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+cp .env.example .env                # set the database password; add GEMINI_API_KEY / GROQ_API_KEY if used
+docker compose up -d postgres       # PostgreSQL on 127.0.0.1:5433
+alembic upgrade head
+python -m app.security create-key --name "Admin" --role admin   # prints the key once
+python -m uvicorn app.main:app --reload                         # API on http://127.0.0.1:8000, docs at /docs
+```
+
+In a second terminal (same folder, virtual environment active), start the worker that executes evaluations:
+
+```bash
+python -m app.worker
+```
+
+Provider keys belong only in `backend/.env`, which is ignored by Git. Never put them in the dashboard or in committed files.
 
 ### Frontend
 
@@ -138,10 +169,10 @@ From the repository root, run:
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev:real     # connected to the API at http://127.0.0.1:8000
 ```
 
-Open the local URL printed by Vite. By default the dashboard displays simulated evaluation data. To use the real backend, create an admin API key (`python -m app.security create-key --name "Admin" --role admin` from `backend/`), start the API and a worker (`python -m app.worker` from `backend/`), then run the frontend with `npm run dev:real` (from `frontend/`) and paste the key into Settings → API key. The header badge shows **Live API** in real mode and **Mock data** otherwise.
+Open http://127.0.0.1:5173, go to **Settings → API key** and paste the key created above. The header badge shows **Live API** when connected. For a demo without the backend, run `npm run dev` instead (badge: **Mock data**).
 
 ### Production deployment
 
@@ -154,12 +185,12 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 
 ### Testing
 
-The repository uses Pytest for backend tests and Vitest for frontend tests. After configuring the respective development environments, run the backend suite with `python -m pytest` from `backend/`, and the frontend suite with `npx vitest run` from `frontend/`.
+Backend tests use a separate `evalguard_test` database (create it once in the PostgreSQL container), then run `python -m pytest` from `backend/`. Frontend tests run with `npm test` from `frontend/`. GitHub Actions runs both, plus migration checks and Docker builds, on every pull request.
 
 ## Engineering Design Principles
 
 - **Modularity:** Keep API contracts, business logic and persistence responsibilities separate.
-- **Reproducibility:** Associate future evaluation runs with explicit configuration and dataset versions.
+- **Reproducibility:** Tie every evaluation run to an explicit dataset version and configuration snapshot.
 - **Provider independence:** Design model adapters to avoid coupling evaluation logic to one LLM vendor.
 - **Reliability:** Design background execution for recoverable failures and controlled concurrency.
 - **Testability:** Maintain automated tests and explicit validation at service boundaries.
@@ -173,16 +204,16 @@ The repository uses Pytest for backend tests and Vitest for frontend tests. Afte
 - [x] Module 3 — Dataset ingestion and versioning
 - [x] Module 4 — Model registry and provider adapters
 - [x] Module 5 — Experiment management and configuration snapshots
-- [x] Module 6 — Durable job queue (implemented on `feature/durable-job-queue`, pending merge)
-- [x] Module 7 — Background worker pool (implemented on `feature/background-worker-pool`, pending merge)
-- [x] Module 8 — Evaluation and automated scoring engine (implemented on `feature/evaluation-scoring`, pending merge)
-- [x] Module 9 — Result aggregation and analytics (implemented on `feature/result-analytics`, pending merge)
-- [x] Module 10 — Real-data dashboard integration (implemented on `feature/frontend-integration`, pending merge)
-- [x] Module 11 — Internal experiment tracking (implemented on `feature/experiment-tracking`, pending merge)
-- [x] Module 12 — Baseline comparison, regression testing and quality gates (implemented on `feature/regression-gates`, pending merge)
-- [x] Module 13 — Authentication and authorization (API keys; implemented on `feature/api-key-auth`, pending merge)
-- [x] Module 14 — Infrastructure and deployment (Docker Compose; implemented on `feature/docker-deployment`, pending merge)
-- [x] Module 15 — Testing, CI/CD and production readiness (implemented on `feature/production-readiness`, pending merge)
+- [x] Module 6 — Durable job queue
+- [x] Module 7 — Background worker pool
+- [x] Module 8 — Evaluation and automated scoring engine
+- [x] Module 9 — Result aggregation and analytics
+- [x] Module 10 — Real-data dashboard integration
+- [x] Module 11 — Internal experiment tracking
+- [x] Module 12 — Baseline comparison, regression testing and quality gates
+- [x] Module 13 — Authentication and authorization
+- [x] Module 14 — Infrastructure and deployment
+- [x] Module 15 — Testing, CI/CD and production readiness
 
 ## Intended Use Cases
 
