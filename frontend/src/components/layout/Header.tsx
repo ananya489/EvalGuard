@@ -2,6 +2,7 @@ import { Bell, HelpCircle, Menu as MenuIcon, Plus, Search } from 'lucide-react'
 import { REAL_MODE } from '@/components/common/ModeNotice'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/form'
@@ -54,6 +55,8 @@ export function Header({ onMenu }: { onMenu: () => void }) {
         <Select aria-label="Current project" className="hidden w-48 md:block" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           <option value="all">All projects</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
+        {/* Always show which data source is in use, so mock mode is never mistaken for a broken backend. */}
+        <Badge tone={REAL_MODE ? 'success' : 'warning'} title={REAL_MODE ? 'Connected to the EvalGuard API' : 'Sample data in the browser. Run "npm run dev:real" to use the backend.'}>{REAL_MODE ? 'Live API' : 'Mock data'}</Badge>
         <Button variant="outline" size="sm" onClick={() => setSearch(true)} aria-label="Search"><Search className="h-3.5 w-3.5" /><span className="hidden sm:inline text-muted">Search</span></Button>
         <Menu label="Notifications" trigger={<span className="relative p-2"><Bell className="h-4 w-4" />{alerts.length > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger" />}</span>}>
           {(close) => (<div className="w-72"><div className="px-2.5 py-1.5 text-xs font-semibold">Recent alerts</div>{alerts.length === 0 && <div className="px-2.5 py-3 text-sm text-muted">No alerts.</div>}

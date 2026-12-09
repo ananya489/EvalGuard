@@ -24,9 +24,9 @@
 
 EvalGuard is an independently developed LLM evaluation platform for reproducible model benchmarking, automated response scoring, experiment comparison and regression testing. It is designed to help AI engineers evaluate changes to models, prompts and configurations before releasing them into production.
 
-The project combines a modular backend, persistent relational storage and an interactive analytics interface, with an extensible evaluation engine and reliable background execution as its next major milestones.
+The project combines a modular backend, persistent relational storage, an interactive analytics interface, an extensible evaluation engine and reliable background execution through a durable PostgreSQL job queue.
 
-> **Development status:** The backend foundation and project management APIs are implemented. The frontend currently uses simulated evaluation data. Live model evaluation, experiment execution and regression gates are planned capabilities, not completed features.
+> **Status:** All 16 planned V1 modules (0–15) are implemented: versioned datasets, a multi-provider model registry, experiments with configuration snapshots, a durable PostgreSQL job queue with a background worker pool, four scoring methods, analytics, baselines and quality gates, API-key access control, Docker Compose deployment and GitHub Actions CI. There is no performance benchmark or production user base yet; see the limitations below.
 
 ## Problem Statement
 
@@ -40,47 +40,61 @@ The project combines a modular backend, persistent relational storage and an int
 
 ### Implemented
 
-- Modular FastAPI backend with project management REST APIs.
+- Modular FastAPI backend with versioned REST APIs (`/api/v1`).
+- Project management with paginated listing.
+- Dataset management: CSV/JSON ingestion, immutable versions, SHA-256 content deduplication and test case browsing.
+- Global model registry with Gemini, Groq and Ollama adapters, normalized single-prompt test inference, and latency, token and cost accounting.
+- Experiment management: draft experiments across 1–10 models and 1–4 selected metrics, immutable model configuration snapshots, workload calculation (test cases × models), draft updates, cancellation and deletion.
+- Durable PostgreSQL job queue: atomic experiment submission, `SKIP LOCKED` claiming, fenced leases and heartbeats, retries with jittered backoff, expired-lease recovery, progress and job listing APIs.
+- Background worker pool (`python -m app.worker`): concurrent job execution with lease heartbeats, retry classification, crash recovery, graceful shutdown and idempotent result storage.
+- Scoring engine: exact match and token F1, embedding-based semantic similarity (Ollama or Gemini), and an LLM judge chosen per experiment, with per-metric error isolation.
+- Results and analytics APIs: per-job results with scores, per-model summaries (quality, latency percentiles, tokens, cost, ranking) and CSV export.
+- Experiment tracking: transactional activity audit trail, experiment reruns with lineage, and per-project experiment history.
+- Regression testing: project baselines, metric and per-case comparison, and quality gates with a strict gate check (HTTP 412) for CI pipelines.
+- API-key access control: admin, write and read keys scoped to projects, hashed storage, expiry, revocation and audit events.
+- Production readiness: GitHub Actions CI, request ids and JSON logs, rate limiting, migration tests and cross-project list endpoints.
 - PostgreSQL persistence, SQLAlchemy ORM and Alembic schema migrations.
 - Structured request validation, centralized exception handling and application logging.
 - Database health and readiness checks.
-- Automated backend testing.
-- React and TypeScript dashboard prototype with simulated evaluation data and light/dark themes.
+- Automated backend testing against a separate PostgreSQL test database.
+- React and TypeScript dashboard connected to the API (live mode), with a simulated-data mode for demos and light/dark themes.
 
-### Planned capabilities
+### Known limitations
+
+- Runs on a single host with Docker Compose; there is no Kubernetes or auto-scaling by design.
+- HTTPS is not built in; put a TLS-terminating reverse proxy in front for any non-local access.
+- Access control uses API keys (admin, write, read); there are no individual user accounts.
+- No metrics dashboards or distributed tracing yet (request ids and structured logs are available).
+
+### Future work (V2 candidates)
 
 | Capability | Purpose |
 | --- | --- |
-| Dataset management | Import CSV/JSON evaluation datasets and maintain immutable versions. |
-| Model adapters | Provide a consistent interface to local and hosted LLM providers. |
-| Experiment tracking | Record model, prompt, dataset and configuration versions. |
-| Background execution | Run concurrent evaluation jobs with durable state and retry handling. |
-| Evaluation engine | Score generated responses using deterministic metrics and optional LLM judges. |
-| Regression analysis | Compare candidate experiments against baseline quality metrics. |
-| Quality gates | Enforce configurable acceptance thresholds in release workflows. |
-| Analytics | Compare quality, latency and token usage using real experiment results. |
-| Access control | Authenticate users and authorize access to project resources. |
+| Langfuse tracing | Trace individual model calls and prompts |
+| MLflow tracking | Track experiments alongside other ML work |
+| Ragas metrics | RAG-specific metrics such as faithfulness to retrieved context |
+| Prompt versioning | Compare prompt variants as first-class experiment inputs |
 
 ## System Architecture
 
-The following diagram represents the target architecture, including components that are not yet implemented.
+The diagram shows the implemented architecture: nginx in front of a FastAPI API, PostgreSQL holding both the data and a durable job queue, and a separate worker pool that calls the model providers and scores answers.
 
 ![EvalGuard system architecture](Architecture.jpeg)
 
-The backend is organized around API, service, repository and persistence responsibilities. The frontend is separated from evaluation execution so that long-running jobs can eventually be handled by independent workers rather than blocking HTTP requests.
+The backend is organized around API, service, repository and persistence responsibilities. Long-running model calls run in independent worker processes, never inside HTTP requests or database transactions.
 
 ## Evaluation Workflow
 
 ![EvalGuard evaluation workflow](EvalGuard%20LLM%20Evaluation%20Workflow.png)
 
-**Target workflow:**
+**Workflow:**
 
-1. Create an evaluation project and register a versioned dataset.
-2. Configure model providers, prompts and evaluation criteria.
-3. Submit an experiment for background execution.
-4. Generate responses and calculate evaluation scores.
-5. Persist results and compare candidate runs against a baseline.
-6. Visualize performance and determine whether quality thresholds are satisfied.
+1. Upload a dataset (CSV or JSON) as an immutable, versioned set of test cases.
+2. Register models (Gemini, Groq or local Ollama).
+3. Create an experiment: dataset version × models × metrics, with each model's settings snapshotted.
+4. Submit it; one job per test case and model is queued atomically.
+5. Workers claim jobs, call the model, score the answer (exact match, token F1, semantic similarity, LLM judge) and save the result.
+6. Review per-model quality, latency and cost; compare with the baseline and apply quality gates (HTTP 412 blocks CI on failure).
 
 ## Technology Stack
 
@@ -91,6 +105,7 @@ The backend is organized around API, service, repository and persistence respons
 | Database | PostgreSQL |
 | ORM | SQLAlchemy |
 | Migrations | Alembic |
+| LLM providers | Google Gemini, Groq, Ollama |
 | Infrastructure | Docker, Docker Compose |
 | Testing | Pytest, Vitest |
 | Version control | Git, GitHub |
@@ -101,8 +116,8 @@ The backend is organized around API, service, repository and persistence respons
 EvalGuard/
 ├── backend/                         # APIs, services, persistence and tests
 ├── frontend/                        # Dashboard, UI components and mock services
-├── Architecture.jpeg                # Target system architecture
-├── EvalGuard LLM Evaluation Workflow.png
+├── Architecture.jpeg                # System architecture diagram
+├── EvalGuard LLM Evaluation Workflow.png  # End-to-end workflow diagram
 ├── .gitignore
 └── README.md
 ```
@@ -125,7 +140,27 @@ cd EvalGuard
 
 ### Backend
 
-From the `backend/` directory, configure the database connection using the project's environment settings, install the Python dependencies defined by the backend, start the PostgreSQL service and apply the Alembic migrations. Use the existing backend configuration to launch the FastAPI application.
+Requires Python 3.11 and Docker. From the repository root:
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scriptsctivate              # Windows (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+cp .env.example .env                # set the database password; add GEMINI_API_KEY / GROQ_API_KEY if used
+docker compose up -d postgres       # PostgreSQL on 127.0.0.1:5433
+alembic upgrade head
+python -m app.security create-key --name "Admin" --role admin   # prints the key once
+python -m uvicorn app.main:app --reload                         # API on http://127.0.0.1:8000, docs at /docs
+```
+
+In a second terminal (same folder, virtual environment active), start the worker that executes evaluations:
+
+```bash
+python -m app.worker
+```
+
+Provider keys belong only in `backend/.env`, which is ignored by Git. Never put them in the dashboard or in committed files.
 
 ### Frontend
 
@@ -134,19 +169,28 @@ From the repository root, run:
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev:real     # connected to the API at http://127.0.0.1:8000
 ```
 
-Open the local URL printed by Vite. The dashboard currently displays simulated evaluation data.
+Open http://127.0.0.1:5173, go to **Settings → API key** and paste the key created above. The header badge shows **Live API** when connected. For a demo without the backend, run `npm run dev` instead (badge: **Mock data**).
+
+### Production deployment
+
+The whole stack (PostgreSQL, migrations, API, worker and dashboard) runs with Docker Compose. See [DEPLOYMENT.md](DEPLOYMENT.md):
+
+```bash
+cp .env.prod.example .env.prod   # set POSTGRES_PASSWORD
+docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+```
 
 ### Testing
 
-The repository uses Pytest for backend tests and Vitest for frontend tests. After configuring the respective development environments, run the backend suite with `python -m pytest` from `backend/`, and the frontend suite with `npx vitest run` from `frontend/`.
+Backend tests use a separate `evalguard_test` database (create it once in the PostgreSQL container), then run `python -m pytest` from `backend/`. Frontend tests run with `npm test` from `frontend/`. GitHub Actions runs both, plus migration checks and Docker builds, on every pull request.
 
 ## Engineering Design Principles
 
 - **Modularity:** Keep API contracts, business logic and persistence responsibilities separate.
-- **Reproducibility:** Associate future evaluation runs with explicit configuration and dataset versions.
+- **Reproducibility:** Tie every evaluation run to an explicit dataset version and configuration snapshot.
 - **Provider independence:** Design model adapters to avoid coupling evaluation logic to one LLM vendor.
 - **Reliability:** Design background execution for recoverable failures and controlled concurrency.
 - **Testability:** Maintain automated tests and explicit validation at service boundaries.
@@ -154,17 +198,22 @@ The repository uses Pytest for backend tests and Vitest for frontend tests. Afte
 
 ## Development Roadmap
 
-- [x] Module 0 — Frontend prototype
+- [x] Module 0 — Frontend prototype (mock data)
 - [x] Module 1 — Backend and database foundation
 - [x] Module 2 — Project management APIs
-- [ ] Module 3 — Dataset ingestion and versioning
-- [ ] Model provider adapters and prompt configuration
-- [ ] Experiment management and background job execution
-- [ ] Evaluation and automated scoring engine
-- [ ] Baseline comparison and statistical regression detection
-- [ ] Real-data dashboard integration
-- [ ] Configurable CI/CD quality gates
-- [ ] Authentication and authorization
+- [x] Module 3 — Dataset ingestion and versioning
+- [x] Module 4 — Model registry and provider adapters
+- [x] Module 5 — Experiment management and configuration snapshots
+- [x] Module 6 — Durable job queue
+- [x] Module 7 — Background worker pool
+- [x] Module 8 — Evaluation and automated scoring engine
+- [x] Module 9 — Result aggregation and analytics
+- [x] Module 10 — Real-data dashboard integration
+- [x] Module 11 — Internal experiment tracking
+- [x] Module 12 — Baseline comparison, regression testing and quality gates
+- [x] Module 13 — Authentication and authorization
+- [x] Module 14 — Infrastructure and deployment
+- [x] Module 15 — Testing, CI/CD and production readiness
 
 ## Intended Use Cases
 

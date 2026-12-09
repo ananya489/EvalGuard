@@ -18,7 +18,9 @@ describe('form schemas (zod 4)', () => {
   })
   it('keeps URL and raw-key checks on models', () => {
     expect(firstMessage(modelSchema.safeParse({ ...model, baseUrl: 'localhost' }))).toBe('Enter a valid URL (include http:// or https://)')
-    expect(firstMessage(modelSchema.safeParse({ ...model, credentialRef: 'sk-abcdef' }))).toContain('raw API key')
+    // Pasting a real provider key explains where keys belong instead.
+    expect(firstMessage(modelSchema.safeParse({ ...model, credentialRef: 'AIzaSyExampleExampleExample' }))).toContain('backend/.env')
+    expect(firstMessage(modelSchema.safeParse({ ...model, credentialRef: 'gsk_example' }))).toContain('backend/.env')
   })
   it('validates projects, experiment details and settings', () => {
     expect(firstMessage(projectSchema.safeParse({ name: 'x', description: '', status: 'active' }))).toBe('Name must be at least 2 characters')
